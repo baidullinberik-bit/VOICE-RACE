@@ -4,54 +4,227 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>VOICE RACE — Жарыс алаңы</title>
+
+  <title>VOICE RACE — Жарыс бөлмесі</title>
+
+  <meta
+    name="description"
+    content="VOICE RACE — дауыспен басқарылатын онлайн жарыс ойыны"
+  >
 
   <link rel="stylesheet" href="/style.css">
 
   <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      min-height: 100%;
+      width: 100%;
+      background: #05080e;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+
+    body {
+      overflow-x: hidden;
+    }
+
     .hidden {
       display: none !important;
     }
 
-    #lobbyScreen,
-    #raceScreen,
-    #resultScreen {
-      width: 100%;
+    .screen {
       min-height: 100vh;
+      width: 100%;
+      position: relative;
     }
 
+    /* БАСТАПҚЫ ЭКРАН */
+
     #lobbyScreen {
+      min-height: 100vh;
       display: flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
+      padding: 30px 20px;
       text-align: center;
-      gap: 22px;
-      padding: 30px 16px;
+      background:
+        radial-gradient(
+          ellipse at center,
+          #182638 0%,
+          #080e18 55%,
+          #03060b 100%
+        );
     }
 
-    .room-code-wrapper {
-      display: none !important;
+    .brand {
+      font-size: clamp(34px, 6vw, 76px);
+      font-weight: 1000;
+      letter-spacing: 5px;
+      color: #fff;
+      text-shadow: 0 0 25px #168bff;
+      margin-bottom: 8px;
+    }
+
+    .subtitle {
+      color: #8eb8dc;
+      font-size: clamp(12px, 2vw, 19px);
+      letter-spacing: 5px;
+      margin-bottom: 25px;
+    }
+
+    .slogan {
+      font-size: clamp(15px, 2.5vw, 25px);
+      font-weight: 800;
+      color: #ffd84d;
+      margin-bottom: 30px;
+    }
+
+    .lobby-card {
+      width: min(440px, 95vw);
+      padding: 28px;
+      border: 1px solid rgba(77, 171, 255, .35);
+      border-radius: 24px;
+      background: rgba(13, 25, 41, .88);
+      box-shadow: 0 0 45px rgba(0, 115, 255, .16);
+    }
+
+    .lobby-title {
+      font-size: 23px;
+      font-weight: 900;
+      margin-bottom: 20px;
+    }
+
+    .qr-frame {
+      width: 270px;
+      height: 270px;
+      max-width: 100%;
+      margin: 0 auto 18px;
+      padding: 10px;
+      background: #fff;
+      border-radius: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
 
     #qr {
-      display: block;
-      width: 260px;
-      height: 260px;
-      max-width: 85vw;
+      width: 100%;
+      height: 100%;
       object-fit: contain;
-      margin: 0 auto;
     }
 
-    #raceScreen {
-      position: relative;
+    .scan-text {
+      color: #b9cde0;
+      font-size: 15px;
+      margin-bottom: 20px;
     }
+
+    .player-count {
+      font-size: 25px;
+      font-weight: 900;
+      color: #54c8ff;
+      margin: 20px 0;
+    }
+
+    .player-count span {
+      display: block;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: #a6b7c8;
+      margin-top: 5px;
+    }
+
+    #start {
+      width: 100%;
+      min-height: 62px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ffda45, #ff8c00);
+      color: #111;
+      font-size: 19px;
+      font-weight: 1000;
+      cursor: pointer;
+      transition: .2s;
+    }
+
+    #start:hover {
+      transform: scale(1.03);
+    }
+
+    #start:disabled {
+      opacity: .4;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    #lobbyStatus {
+      color: #a8bfd4;
+      font-size: 14px;
+      margin-top: 18px;
+    }
+
+    /* ЖАРЫС ЭКРАНЫ */
+
+    #raceScreen {
+      min-height: 100vh;
+      background: #05080e;
+      overflow: hidden;
+    }
+
+    .race-header {
+      position: absolute;
+      z-index: 10;
+      top: 0;
+      left: 0;
+      width: 100%;
+      min-height: 82px;
+      padding: 15px 25px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 15px;
+      background: linear-gradient(
+        180deg,
+        rgba(0, 0, 0, .88),
+        rgba(0, 0, 0, 0)
+      );
+    }
+
+    .race-logo {
+      font-size: clamp(20px, 3vw, 34px);
+      font-weight: 1000;
+      letter-spacing: 3px;
+    }
+
+    #raceStatus {
+      color: #ffd84d;
+      font-size: clamp(13px, 2vw, 20px);
+      font-weight: 900;
+      text-align: center;
+    }
+
+    #timer {
+      font-size: clamp(25px, 4vw, 42px);
+      font-weight: 1000;
+      color: #fff;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* 3D ЖАРЫС АЛАҢЫ */
 
     .track {
       position: relative;
       width: 100%;
-      min-height: 65vh;
+      height: 100vh;
+      min-height: 500px;
       overflow: hidden;
+      background: #080d14;
     }
 
     #race3d {
@@ -60,139 +233,441 @@
       width: 100%;
       height: 100%;
       display: block;
+      z-index: 2;
     }
 
-    #countdownOverlay {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
+    #threeFallback {
+      position: absolute;
+      z-index: 3;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      color: #fff;
+      text-align: center;
+      padding: 20px;
+      display: none;
+    }
+
+    /* ТОП-10 */
+
+    .top-ten-panel {
+      position: absolute;
+      z-index: 10;
+      top: 105px;
+      left: 20px;
+      width: min(310px, 32vw);
+      max-height: 65vh;
+      overflow-y: auto;
+      padding: 16px;
+      border: 1px solid rgba(255, 255, 255, .15);
+      border-radius: 15px;
+      background: rgba(0, 0, 0, .65);
+      backdrop-filter: blur(8px);
+    }
+
+    .top-ten-title {
+      font-size: 17px;
+      font-weight: 900;
+      color: #ffd84d;
+      margin-bottom: 12px;
+    }
+
+    .ranking-row {
       display: flex;
       align-items: center;
-      justify-content: center;
-      background: rgba(0, 0, 0, 0.75);
-      color: white;
-      font-size: clamp(80px, 18vw, 180px);
+      gap: 10px;
+      padding: 9px 7px;
+      margin-bottom: 5px;
+      border-bottom: 1px solid rgba(255, 255, 255, .1);
+      font-size: 14px;
+    }
+
+    .rank-number {
+      min-width: 25px;
+      color: #ffd84d;
       font-weight: 900;
     }
 
-    #countdownOverlay.hidden {
-      display: none !important;
+    .ranking-row b {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
+
+    .rank-progress {
+      color: #55d5ff;
+      font-weight: 900;
+    }
+
+    /* КЕРІ САНАҚ */
+
+    #countdownOverlay {
+      position: absolute;
+      z-index: 30;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0, 0, 0, .45);
+      backdrop-filter: blur(5px);
+    }
+
+    #countdownNumber {
+      font-size: clamp(100px, 25vw, 240px);
+      font-weight: 1000;
+      color: #ffd84d;
+      text-shadow:
+        0 0 25px #ff8c00,
+        0 0 70px #ff5e00;
+      animation: countdownPulse .8s infinite alternate;
+    }
+
+    @keyframes countdownPulse {
+      from {
+        transform: scale(.85);
+      }
+
+      to {
+        transform: scale(1.12);
+      }
+    }
+
+    /* НӘТИЖЕ ЭКРАНЫ */
 
     #resultScreen {
-      padding: 30px 16px;
+      min-height: 100vh;
+      padding: 35px 20px;
+      text-align: center;
+      background:
+        radial-gradient(
+          ellipse at top,
+          #1d3550,
+          #070b12 70%
+        );
+    }
+
+    .result-title {
+      font-size: clamp(30px, 6vw, 58px);
+      font-weight: 1000;
+      color: #ffd84d;
+      margin: 15px 0 30px;
+    }
+
+    .winner-card {
+      width: min(600px, 95%);
+      margin: 0 auto 30px;
+      padding: 30px;
+      border: 2px solid #ffd84d;
+      border-radius: 22px;
+      background: rgba(255, 210, 50, .08);
+      box-shadow: 0 0 35px rgba(255, 190, 0, .15);
+    }
+
+    .winner-label {
+      color: #ffd84d;
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 4px;
+    }
+
+    #winnerName {
+      font-size: clamp(30px, 6vw, 52px);
+      font-weight: 1000;
+      margin: 15px 0;
+    }
+
+    #winnerProgress {
+      color: #9ddcff;
+      font-size: 18px;
+      font-weight: 800;
+    }
+
+    #topThree {
+      width: min(900px, 100%);
+      margin: 25px auto;
+      display: flex;
+      justify-content: center;
+      align-items: stretch;
+      flex-wrap: wrap;
+      gap: 15px;
+    }
+
+    .podium-card {
+      flex: 1;
+      min-width: 190px;
+      max-width: 270px;
+      padding: 22px;
+      border: 1px solid rgba(255, 255, 255, .2);
+      border-radius: 18px;
+      background: rgba(255, 255, 255, .06);
+    }
+
+    .podium-medal {
+      font-size: 45px;
+      margin-bottom: 10px;
+    }
+
+    .podium-place {
+      color: #ffd84d;
+      font-size: 14px;
+      font-weight: 900;
+      margin-bottom: 12px;
+    }
+
+    .podium-card b {
+      display: block;
+      font-size: 20px;
+      margin-bottom: 12px;
+    }
+
+    .podium-card span {
+      color: #55d5ff;
+      font-weight: 900;
+    }
+
+    .full-ranking-panel {
+      width: min(650px, 100%);
+      margin: 30px auto;
+      padding: 20px;
+      border-radius: 18px;
+      background: rgba(0, 0, 0, .35);
+      text-align: left;
+    }
+
+    .full-ranking-title {
+      text-align: center;
+      color: #ffd84d;
+      font-size: 20px;
+      font-weight: 900;
+      margin-bottom: 15px;
+    }
+
+    #restart {
+      min-height: 60px;
+      padding: 0 35px;
+      border: 0;
+      border-radius: 14px;
+      background: linear-gradient(135deg, #ffda45, #ff8c00);
+      color: #111;
+      font-size: 18px;
+      font-weight: 1000;
+      cursor: pointer;
+    }
+
+    #restart:disabled {
+      opacity: .5;
+      cursor: wait;
+    }
+
+    .muted {
+      color: #aab8c6;
       text-align: center;
     }
-  </style>
 
-  <script type="importmap">
-  {
-    "imports": {
-      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    .footer {
+      margin-top: 25px;
+      color: #7890a7;
+      font-size: 12px;
+      letter-spacing: 2px;
     }
-  }
-  </script>
+
+    @media (max-width: 700px) {
+      .race-header {
+        padding: 12px;
+      }
+
+      .top-ten-panel {
+        top: 85px;
+        left: 8px;
+        width: 190px;
+        max-height: 45vh;
+        padding: 9px;
+      }
+
+      .top-ten-panel .ranking-row {
+        font-size: 11px;
+      }
+
+      .brand {
+        letter-spacing: 2px;
+      }
+
+      .lobby-card {
+        padding: 18px;
+      }
+
+      .race-logo {
+        letter-spacing: 1px;
+      }
+    }
+  </style>
 </head>
 
 <body>
 
   <!-- БАСТАПҚЫ ЭКРАН -->
-  <section id="lobbyScreen">
+  <section id="lobbyScreen" class="screen">
 
-    <header>
-      <h1>🏁 VOICE RACE</h1>
-      <p>Дыбысыңды қос — жарыста жеңіске жет!</p>
-    </header>
+    <div class="brand">🏁 VOICE RACE</div>
 
-    <div class="room-code-wrapper">
-      <div id="roomCode">----</div>
+    <div class="subtitle">
+      ONLINE MULTIPLAYER RACING
     </div>
 
-    <div class="lobby-content">
+    <div class="slogan">
+      АЙҚАЙЛА. ЖЫЛДАМДАТ. ЖЕҢІСКЕ ЖЕТ.
+    </div>
 
-      <h2>Ойынға қосылу үшін QR кодты сканерлеңіз</h2>
+    <div class="lobby-card">
 
-      <img
-        id="qr"
-        src=""
-        alt="VOICE RACE ойынына қосылу QR коды"
-      >
-
-      <div class="players-count">
-        <span>Қосылған ойыншылар:</span>
-        <strong id="count">0</strong>
+      <div class="lobby-title">
+        ЖАРЫС БӨЛМЕСІ
       </div>
 
-      <p id="lobbyStatus">Серверге қосылуда...</p>
+      <div class="qr-frame">
+        <img
+          id="qr"
+          src=""
+          alt="QR код дайындалуда..."
+        >
+      </div>
 
-      <button id="start" type="button" disabled>
-        🏁 ОЙЫНДЫ БАСТАУ
+      <div class="scan-text">
+        Телефон камерасымен сканерлеңіз
+      </div>
+
+      <div class="player-count">
+        <strong id="count">0</strong>
+        <span>ОЙЫНШЫ ҚОСЫЛДЫ</span>
+      </div>
+
+      <!-- Бөлме коды tv.js арқылы автоматты түрде жасырылады -->
+      <div style="display:none">
+        <span id="roomCode"></span>
+      </div>
+
+      <button id="start" disabled>
+        ЖАРЫСТЫ БАСТАУ
       </button>
 
+      <div id="lobbyStatus">
+        Ойыншылардың қосылуын күтеміз
+      </div>
+
     </div>
+
+    <div class="footer">
+      VOICE RACE · 60 СЕКУНД · VOICE CONTROL
+    </div>
+
   </section>
 
 
   <!-- ЖАРЫС ЭКРАНЫ -->
-  <section id="raceScreen" class="hidden">
+  <section id="raceScreen" class="screen hidden">
 
     <header class="race-header">
-      <h1>🏁 VOICE RACE</h1>
-      <div id="timer">01:00</div>
-      <p id="raceStatus">Жарысқа дайындалыңыз!</p>
+
+      <div class="race-logo">
+        🏁 VOICE RACE
+      </div>
+
+      <div id="raceStatus">
+        ЖАРЫСҚА ДАЙЫНДАЛ!
+      </div>
+
+      <div id="timer">
+        01:00
+      </div>
+
     </header>
 
+
+    <!-- 3D СТАДИОН -->
     <div class="track">
 
       <canvas id="race3d"></canvas>
 
-      <div id="threeFallback" class="hidden">
-        3D жарыс алаңы жүктелуде...
+      <div id="threeFallback">
+        3D көрініс жүктелуде...
       </div>
-
-      <div class="finish-line"></div>
 
     </div>
 
-    <section class="ranking-panel">
-      <h2>🏆 ҮЗДІК 10 ОЙЫНШЫ</h2>
-      <div id="topTen"></div>
-    </section>
 
+    <!-- ҮЗДІК 10 ОЙЫНШЫ -->
+    <div class="top-ten-panel">
+
+      <div class="top-ten-title">
+        🏆 ҮЗДІК 10
+      </div>
+
+      <div id="topTen">
+        <p class="muted">Қатысушылар күтілуде</p>
+      </div>
+
+    </div>
+
+
+    <!-- 3, 2, 1 КЕРІ САНАҚ -->
     <div id="countdownOverlay" class="hidden">
-      <span id="countdownNumber">3</span>
+
+      <div id="countdownNumber">
+        3
+      </div>
+
     </div>
 
   </section>
 
 
   <!-- НӘТИЖЕ ЭКРАНЫ -->
-  <section id="resultScreen" class="hidden">
+  <section id="resultScreen" class="screen hidden">
 
-    <header>
-      <h1>🏆 ЖАРЫС АЯҚТАЛДЫ!</h1>
-    </header>
-
-    <div class="winner-panel">
-      <h2>🥇 ЖЕҢІМПАЗ</h2>
-      <div id="winnerName">---</div>
-      <div id="winnerProgress">0%</div>
+    <div class="result-title">
+      🏁 ЖАРЫС АЯҚТАЛДЫ!
     </div>
 
-    <section>
-      <h2>🥇 ҮЗДІК ҮШТІК</h2>
-      <div id="topThree"></div>
-    </section>
+    <div class="winner-card">
 
-    <section>
-      <h2>📊 ҚАТЫСУШЫЛАР РЕЙТИНГІ</h2>
+      <div class="winner-label">
+        🏆 ЖЕҢІМПАЗ
+      </div>
+
+      <div id="winnerName">
+        Жеңімпаз анықталуда
+      </div>
+
+      <div id="winnerProgress"></div>
+
+    </div>
+
+
+    <!-- ҮЗДІК ҮШТІК -->
+    <h2>🥇 ҮЗДІК ҮШТІК</h2>
+
+    <div id="topThree"></div>
+
+
+    <!-- БАРЛЫҚ ҚАТЫСУШЫЛАР -->
+    <div class="full-ranking-panel">
+
+      <div class="full-ranking-title">
+        🏆 ҚАТЫСУШЫЛАР РЕЙТИНГІ
+      </div>
+
       <div id="fullRanking"></div>
-    </section>
 
-    <button id="restart" type="button">
-      🔄 ЖАРЫСТЫ ҚАЙТА БАСТАУ
+    </div>
+
+
+    <button id="restart">
+      ЖАРЫСТЫ ҚАЙТА БАСТАУ
     </button>
+
+    <div class="footer">
+      VOICE RACE · ONLINE MULTIPLAYER
+    </div>
 
   </section>
 
@@ -200,10 +675,10 @@
   <!-- SOCKET.IO -->
   <script src="/socket.io/socket.io.js"></script>
 
-  <!-- ОЙЫН ЛОГИКАСЫ -->
+  <!-- ОЙЫНДЫ БАСҚАРУ -->
   <script src="/tv.js"></script>
 
-  <!-- 3D ГРАФИКА -->
+  <!-- 3D КӨЛІКТЕР ЖӘНЕ СТАДИОН -->
   <script type="module" src="/race3d.js"></script>
 
 </body>
