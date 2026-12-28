@@ -4,53 +4,14 @@ const socket = io();
 const $ = id => document.getElementById(id);
 
 let roomCode = null;
-let roomCreated = false;
-let latestRoom = null;
-
-let timerInterval = null;
-let countdownInterval = null;
-
-// ========================================
-// ЭКРАНДАРДЫ БАСҚАРУ
-// ========================================
+let raceTimer = null;
 
 function showScreen(screenId) {
-  const screens = [
-    'lobbyScreen',
-    'raceScreen',
-    'resultScreen'
-  ];
-
-  screens.forEach(id => {
-    const element = $(id);
-
-    if (element) {
-      element.classList.toggle('hidden', id !== screenId);
-    }
+  ['lobbyScreen', 'raceScreen', 'resultScreen'].forEach(id => {
+    const screen = $(id);
+    if (screen) screen.classList.toggle('hidden', id !== screenId);
   });
-
-  if (screenId === 'raceScreen') {
-    setTimeout(() => {
-      window.dispatchEvent(new Event('resize'));
-    }, 150);
-  }
 }
-
-// ========================================
-// МӘТІНДІ ЖАҢАРТУ
-// ========================================
-
-function setText(id, value) {
-  const element = $(id);
-
-  if (element) {
-    element.textContent = value;
-  }
-}
-
-// ========================================
-// HTML ҚАУІПСІЗДІГІ
-// ========================================
 
 function escapeHtml(value) {
   return String(value ?? '').replace(/[&<>"']/g, char => ({
@@ -62,508 +23,232 @@ function escapeHtml(value) {
   })[char]);
 }
 
-// ========================================
-// ОЙЫН БӨЛМЕСІН АШУ
-// ========================================
+function updatePlayers(room) {
+  const players = room.players || [];
 
-function connectRoom() {
-  if (roomCreated || !socket.connected) return;
+  if ($('count')) $('count').textContent = players.length;
 
-  socket.emit('room:create', {}, result => {
-    if (!result || !result.ok || !result.room) {
-      console.error('Бөлмені ашу мүмкін болмады:', result);
-
-      setText(
-        'lobbyStatus',
-        'Бөлмені ашу мүмкін болмады. Бетті жаңартыңыз.'
-      );
-
-      return;
-    }
-
-    roomCreated = true;
-    roomCode = result.room.code;
-    latestRoom = result.room;
-
-    setText('roomCode', roomCode);
-
-    // Бастапқы экранда тек QR, қатысушылар саны және батырма көрінеді.
-    const roomCodeElement = $('roomCode');
-
-    if (roomCodeElement?.parentElement) {
-      roomCodeElement.parentElement.style.display = 'none';
-    }
-
-    // QR код жасау
-    const joinUrl =
-      `${location.origin}/join.html?code=${encodeURIComponent(roomCode)}`;
-
-    const qr = $('qr');
-
-    if (qr) {
-      qr.src =
-        'https://api.qrserver.com/v1/create-qr-code/?size=260x260&data=' +
-        encodeURIComponent(joinUrl);
-
-      qr.alt = 'VOICE RACE ойынына қосылу QR коды';
-    }
-
-    console.log('VOICE RACE бөлмесі ашылды:', roomCode);
-  });
-}
-
-// ========================================
-// SOCKET.IO БАЙЛАНЫСЫ
-// ========================================
-
-socket.on('connect', () => {
-  console.log('Серверге қосылды:', socket.id);
-  connectRoom();
-});
-
-socket.on('disconnect', () => {
-  console.warn('Сервермен байланыс үзілді');
-
-  setText(
-    'lobbyStatus',
-    'Сервермен байланыс үзілді. Қайта қосылу күтілуде...'
-  );
-});
-
-socket.on('connect_error', error => {
-  console.error('Байланыс қатесі:', error.message);
-});
-
-// ========================================
-// РЕЙТИНГТІ СҰРЫПТАУ
-// ========================================
-
-function getRanking(players) {
-  return [...players].sort((a, b) => {
-    return (
-      (Number(b.progress) || 0) -
-      (Number(a.progress) || 0)
-    );
-  });
-}
-
-// ========================================
-// ТОП-10 КӨРСЕТУ
-// ========================================
-
-function renderTopTen(players) {
-  const container = $('topTen');
-
-  if (!container) return;
-
-  const ranking = getRanking(players).slice(0, 10);
-
-  if (!ranking.length) {
-    container.innerHTML =
-      '<p class="muted">Қатысушылар жоқ</p>';
-
-    return;
+  if ($('players')) {
+    $('players').innerHTML = players.length
+      ? players.map((player, index) => `
+          <div class="player-chip">
+            🏎️ <b>${escapeHtml(player.name)}</b>
+          </div>
+        `).join('')
+      : '<p class="muted">Әзірге ойыншы жоқ</p>';
   }
 
-  container.innerHTML = ranking.map((player, index) => {
-    const name = escapeHtml(
-      player.name || `Ойыншы ${index + 1}`
-    );
+  if ($('start')) {
+    $('start').disabled =
+      players.length === 0 || room.status !== 'lobby';
+  }
 
-    const progress = Math.round(
-      Number(player.progress) || 0
-    );
-
-    return `
-      <div class="ranking-row">
-        <span class="rank-number">${index + 1}</span>
-        <b>${name}</b>
-        <span class="rank-progress">${progress}%</span>
-      </div>
-    `;
-  }).join('');
-}
-
-// ========================================
-// ЖАРЫС ТАЙМЕРІ
-// ========================================
-
-function stopTimer() {
-  if (timerInterval) {
-    clearInterval(timerInterval);
-    timerInterval = null;
+  if ($('status')) {
+    $('status').textContent =
+      room.status === 'lobby'
+        ? 'Ойыншылардың қосылуын күтеміз'
+        : room.status === 'countdown'
+          ? 'ЖАРЫС БАСТАЛУҒА ДАЙЫНДАЛУДА'
+          : room.status === 'racing'
+            ? 'ЖАРЫС ЖҮРУДЕ'
+            : 'ЖАРЫС АЯҚТАЛДЫ';
   }
 }
 
-function updateTimer(endsAt) {
-  stopTimer();
+function startTimer(endsAt) {
+  if (raceTimer) clearInterval(raceTimer);
 
-  if (!endsAt) return;
-
-  function tick() {
-    const remaining = Math.max(
-      0,
-      Number(endsAt) - Date.now()
-    );
-
+  const update = () => {
+    const remaining = Math.max(0, endsAt - Date.now());
     const seconds = Math.ceil(remaining / 1000);
 
-    const minutes = Math.floor(seconds / 60);
-    const rest = seconds % 60;
-
-    setText(
-      'timer',
-      `${String(minutes).padStart(2, '0')}:${String(rest).padStart(2, '0')}`
-    );
-
-    if (remaining <= 0) {
-      stopTimer();
+    if ($('timer')) {
+      $('timer').textContent =
+        `00:${String(seconds).padStart(2, '0')}`;
     }
-  }
 
-  tick();
+    if (remaining <= 0 && raceTimer) {
+      clearInterval(raceTimer);
+      raceTimer = null;
+    }
+  };
 
-  timerInterval = setInterval(tick, 200);
+  update();
+  raceTimer = setInterval(update, 250);
 }
 
-// ========================================
-// КЕРІ САНАҚ
-// ========================================
-
-function hideCountdown() {
-  if (countdownInterval) {
-    clearInterval(countdownInterval);
-    countdownInterval = null;
-  }
-
-  $('countdownOverlay')?.classList.add('hidden');
-}
-
-function showCountdown(seconds = 3) {
+function showCountdown(seconds) {
   showScreen('raceScreen');
-
-  hideCountdown();
 
   const overlay = $('countdownOverlay');
   const number = $('countdownNumber');
 
   if (!overlay || !number) return;
 
-  let current = Number(seconds) || 3;
-
   overlay.classList.remove('hidden');
+
+  let current = seconds;
+
   number.textContent = current;
 
-  countdownInterval = setInterval(() => {
+  const countdown = setInterval(() => {
     current--;
 
-    if (current <= 0) {
-      hideCountdown();
-      return;
+    if (current > 0) {
+      number.textContent = current;
+    } else {
+      clearInterval(countdown);
+      number.textContent = 'GO!';
+      setTimeout(() => overlay.classList.add('hidden'), 700);
     }
-
-    number.textContent = current;
   }, 1000);
 }
 
-// ========================================
-// ЖЕҢІМПАЗ ЖӘНЕ ҮЗДІК ҮШТІК
-// ========================================
+function showRanking(ranking) {
+  const list = ranking || [];
 
-function renderResults(result) {
-  const ranking = Array.isArray(result?.ranking)
-    ? result.ranking
-    : [];
-
-  const winner = result?.winner ||
-    (ranking.length ? ranking[0] : null);
-
-  // Жеңімпаздың аты
-  setText(
-    'winnerName',
-    winner?.name || 'Жеңімпаз анықталмады'
-  );
-
-  // Жеңімпаздың нәтижесі
-  const winnerResult = ranking.find(player =>
-    winner &&
-    (
-      player.id === winner.id ||
-      player.name === winner.name
-    )
-  );
-
-  setText(
-    'winnerProgress',
-    winnerResult
-      ? `НӘТИЖЕ: ${Math.round(Number(winnerResult.progress) || 0)}%`
-      : ''
-  );
-
-  // Үздік үштік
-  const topThree = $('topThree');
-
-  if (topThree) {
-    const medals = ['🥇', '🥈', '🥉'];
-
-    topThree.innerHTML = ranking
-      .slice(0, 3)
-      .map((player, index) => `
-        <div class="podium-card place-${index + 1}">
-          <div class="podium-medal">${medals[index]}</div>
-
-          <div class="podium-place">
-            ${index + 1}-ОРЫН
-          </div>
-
-          <b>${escapeHtml(player.name)}</b>
-
-          <span>
-            ${Math.round(Number(player.progress) || 0)}%
-          </span>
-        </div>
-      `)
-      .join('') || '<p class="muted">Нәтиже жоқ</p>';
-  }
-
-  // Барлық қатысушылар рейтингі
-  const fullRanking = $('fullRanking');
-
-  if (fullRanking) {
-    fullRanking.innerHTML = ranking.map((player, index) => `
+  if ($('topTen')) {
+    $('topTen').innerHTML = list.slice(0, 10).map(player => `
       <div class="ranking-row">
-        <span class="rank-number">
-          ${player.place || index + 1}
-        </span>
-
+        <span>${player.place}.</span>
         <b>${escapeHtml(player.name)}</b>
-
-        <span class="rank-progress">
-          ${Math.round(Number(player.progress) || 0)}%
-        </span>
+        <span>${Math.round(player.progress || 0)}%</span>
       </div>
-    `).join('') || '<p class="muted">Қатысушылар жоқ</p>';
+    `).join('');
   }
 
-  showScreen('resultScreen');
+  if ($('topThree')) {
+    $('topThree').innerHTML = list.slice(0, 3).map(player => `
+      <div class="ranking-row">
+        <b>${player.place}-орын</b>
+        <span>${escapeHtml(player.name)}</span>
+      </div>
+    `).join('');
+  }
+
+  if ($('fullRanking')) {
+    $('fullRanking').innerHTML = list.map(player => `
+      <div class="ranking-row">
+        <span>${player.place}-орын</span>
+        <b>${escapeHtml(player.name)}</b>
+        <span>${Math.round(player.progress || 0)}%</span>
+      </div>
+    `).join('');
+  }
 }
 
-// ========================================
-// ҚАТЫСУШЫЛАР САНЫ ЖӘНЕ БӨЛМЕ ЖАҒДАЙЫ
-// ========================================
-
-socket.on('room:update', room => {
-  if (!room || room.code !== roomCode) return;
-
-  latestRoom = room;
-
-  // 3D көрініске бөлме деректерін жіберу
-  window.voiceRaceRoom = room;
-
-  window.dispatchEvent(
-    new CustomEvent('voice-race-room', {
-      detail: room
-    })
-  );
-
-  const players = Array.isArray(room.players)
-    ? room.players
-    : [];
-
-  // Қатысушылар саны
-  setText('count', players.length);
-
-  // Бастапқы экрандағы батырма
-  const startButton = $('start');
-
-  if (startButton) {
-    startButton.disabled =
-      players.length === 0 ||
-      room.status !== 'lobby';
-  }
-
-  // Бөлме күту режимінде
-  if (room.status === 'lobby') {
-    showScreen('lobbyScreen');
-
-    setText(
-      'lobbyStatus',
-      'Ойыншылардың қосылуын күтеміз'
-    );
-  }
-
-  // Кері санау режимі
-  if (room.status === 'countdown') {
-    showScreen('raceScreen');
-
-    setText(
-      'raceStatus',
-      'ЖАРЫСҚА ДАЙЫНДАЛ!'
-    );
-
-    renderTopTen(players);
-  }
-
-  // Жарыс жүріп жатыр
-  if (room.status === 'racing') {
-    showScreen('raceScreen');
-
-    setText(
-      'raceStatus',
-      '🏁 ЖАРЫС БАСТАЛДЫ!'
-    );
-
-    renderTopTen(players);
-
-    if (room.endsAt) {
-      updateTimer(room.endsAt);
-    }
-  }
-
-  // Жарыс аяқталды
-  if (room.status === 'finished') {
-    stopTimer();
-    hideCountdown();
-  }
-});
-
-// ========================================
-// ОЙЫНДЫ БАСТАУ
-// ========================================
-
-const startButton = $('start');
-
-if (startButton) {
-  startButton.addEventListener('click', () => {
-    if (!roomCode || !socket.connected) return;
-
-    if (!latestRoom || latestRoom.status !== 'lobby') {
+// Бөлме құру және QR код шығару
+function connectRoom() {
+  socket.emit('room:create', {}, result => {
+    if (!result?.ok) {
+      if ($('status')) $('status').textContent = 'Бөлмені ашу мүмкін болмады';
       return;
     }
 
-    if (!latestRoom.players?.length) {
-      return;
+    roomCode = result.room.code;
+
+    // Бөлме кодын экранда көрсетпейміз
+    if ($('roomCode')) $('roomCode').hidden = true;
+
+    const joinUrl =
+      `${location.origin}/join.html?code=${encodeURIComponent(roomCode)}`;
+
+    if ($('qr')) {
+      $('qr').src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(joinUrl)}`;
     }
 
-    startButton.disabled = true;
-
-    setText(
-      'lobbyStatus',
-      'ЖАРЫС БАСТАЛУҒА ДАЙЫНДАЛУДА...'
-    );
-
-    socket.emit('race:start', {
-      code: roomCode
-    });
+    window.voiceRaceRoom = result.room;
+    window.dispatchEvent(new CustomEvent('voice-race-room', {
+      detail: result.room
+    }));
   });
 }
 
-// ========================================
-// СЕРВЕРДЕН КЕРІ САНАҚ КЕЛДІ
-// ========================================
+// Ойыншылар мен бөлме күйінің жаңаруы
+socket.on('room:update', room => {
+  if (room.code !== roomCode) return;
 
+  window.voiceRaceRoom = room;
+
+  window.dispatchEvent(new CustomEvent('voice-race-room', {
+    detail: room
+  }));
+
+  updatePlayers(room);
+
+  if (room.status === 'finished') {
+    showScreen('resultScreen');
+  }
+});
+
+// Кері санау
 socket.on('race:countdown', data => {
-  stopTimer();
-
-  showScreen('raceScreen');
-
-  setText(
-    'raceStatus',
-    'ЖАРЫСҚА ДАЙЫНДАЛ!'
-  );
-
   showCountdown(data?.seconds || 3);
 });
 
-// ========================================
-// ЖАРЫС БАСТАЛДЫ
-// ========================================
-
+// Жарыстың басталуы
 socket.on('race:started', data => {
-  hideCountdown();
-
   showScreen('raceScreen');
 
-  setText(
-    'raceStatus',
-    '🏁 ЖАРЫС БАСТАЛДЫ!'
-  );
+  window.dispatchEvent(new Event('voice-race-started'));
 
-  if (data?.endsAt) {
-    updateTimer(data.endsAt);
+  if (data?.endsAt) startTimer(data.endsAt);
+
+  if ($('raceStatus')) {
+    $('raceStatus').textContent = '🏁 ЖАРЫС БАСТАЛДЫ!';
+  }
+});
+
+// Жарыстың аяқталуы
+socket.on('race:finished', result => {
+  if (raceTimer) {
+    clearInterval(raceTimer);
+    raceTimer = null;
   }
 
-  window.dispatchEvent(
-    new Event('voice-race-started')
-  );
+  showScreen('resultScreen');
+
+  const winner = result?.winner;
+
+  if ($('winnerName')) {
+    $('winnerName').textContent =
+      winner ? winner.name : 'Жеңімпаз анықталмады';
+  }
+
+  if ($('winnerProgress')) {
+    $('winnerProgress').textContent =
+      winner ? '🏆 ЖЕҢІМПАЗ' : 'ЖАРЫС АЯҚТАЛДЫ';
+  }
+
+  showRanking(result?.ranking || []);
 });
 
-// ========================================
-// ЖАРЫС АЯҚТАЛДЫ
-// ========================================
+// Жарысты бастау батырмасы
+if ($('start')) {
+  $('start').addEventListener('click', () => {
+    if (!roomCode) return;
 
-socket.on('race:finished', result => {
-  stopTimer();
-  hideCountdown();
-
-  console.log('Жарыс нәтижесі:', result);
-
-  renderResults(result);
-
-  window.dispatchEvent(
-    new Event('voice-race-finished')
-  );
-});
-
-// ========================================
-// ЖАРЫСТЫ ҚАЙТА БАСТАУ
-// ========================================
-
-const restartButton = $('restart');
-
-if (restartButton) {
-  restartButton.addEventListener('click', () => {
-    if (!roomCode || !socket.connected) {
-      alert('Сервермен байланыс жоқ.');
-      return;
-    }
-
-    if (!latestRoom || latestRoom.status !== 'finished') {
-      return;
-    }
-
-    restartButton.disabled = true;
-
-    restartButton.textContent = 'ДАЙЫНДАЛУДА...';
-
-    socket.emit(
-      'race:restart',
-      { code: roomCode },
-      result => {
-        restartButton.disabled = false;
-
-        restartButton.textContent =
-          'ЖАРЫСТЫ ҚАЙТА БАСТАУ';
-
-        if (!result?.ok) {
-          alert(
-            result?.error ||
-            'Жарысты қайта бастау мүмкін болмады.'
-          );
-        }
-      }
-    );
+    $('start').disabled = true;
+    socket.emit('race:start', { code: roomCode });
   });
 }
 
-// ========================================
-// БАСТАПҚЫ КҮЙ
-// ========================================
-
-showScreen('lobbyScreen');
-
-if (socket.connected) {
-  connectRoom();
+// Қайта бастау әзірге сервер жағынан қосылмаған.
+// Келесі қадамда осы функцияны іске қосамыз.
+if ($('restart')) {
+  $('restart').addEventListener('click', () => {
+    socket.emit('race:restart', { code: roomCode });
+  });
 }
 
-console.log('VOICE RACE TV жүйесі дайын.');
+// Сервермен байланыс
+socket.on('connect', () => {
+  console.log('VOICE RACE серверіне қосылды');
+});
+
+socket.on('connect_error', error => {
+  console.error('Серверге қосылу қатесі:', error.message);
+});
+
+connectRoom();
