@@ -1,2 +1,79 @@
-<!doctype html><html lang="kk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VOICE RACE — Қосылу</title><link rel="stylesheet" href="/style.css"></head><body><main class="phone-shell"><div class="eyebrow">ONLINE RACING</div><h1>🏁 VOICE <span>RACE</span></h1><section id="joinPanel" class="phone-card"><h2>ЖАРЫСҚА ҚОСЫЛУ</h2><label>Есіміңіз<input id="name" maxlength="20" placeholder="Есіміңізді жазыңыз"></label><label>Бөлме коды<input id="code" maxlength="6" placeholder="TV экранындағы код"></label><label>Көлік таңдаңыз<select id="car"><option value="gtr">Nissan GT-R</option><option value="supra">Toyota Supra</option><option value="ferrari">Ferrari</option><option value="lambo">Lamborghini</option><option value="bmw">BMW M4</option><option value="porsche">Porsche 911</option></select></label><button id="join" class="primary">ЖАРЫСҚА ҚОСЫЛУ</button><p id="message" class="muted"></p></section>
-<section id="controlPanel" class="phone-card hidden"><div class="room-label">СІЗДІҢ КӨЛІГІҢІЗ</div><div class="big-car car-preview" id="phoneCarPreview"><span class="preview-car-shape"></span><small>3D CAR</small></div><div class="speed"><strong id="speed">0</strong><span>KM/H</span></div><div class="meter"><div id="meterFill"></div></div><p id="micState">Микрофонға рұқсат беріңіз</p><button id="mic" class="primary">МИКРОФОНДЫ ҚОСУ</button><p class="hint">Көлікті жылдамдату үшін телефонға қатты дауыстап айқайлаңыз!</p></section><p class="muted small">Микрофон тек жарыс кезінде дыбыс деңгейін анықтау үшін қолданылады.</p></main><script src="/socket.io/socket.io.js"></script><script src="/join.js"></script></body></html>
+<!doctype html>
+<html lang="kk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>VOICE RACE — Қосылу</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+
+<body>
+  <main class="phone-shell">
+    <div class="eyebrow">ONLINE RACING</div>
+
+    <h1>🏁 VOICE <span>RACE</span></h1>
+
+    <section id="joinPanel" class="phone-card">
+      <h2>ЖАРЫСҚА ҚОСЫЛУ</h2>
+
+      <label>
+        Есіміңіз
+        <input id="name" maxlength="20" placeholder="Есіміңізді жазыңыз">
+      </label>
+
+      <label>
+        Бөлме коды
+        <input id="code" maxlength="6" placeholder="TV экранындағы код">
+      </label>
+
+      <label>
+        Көлік таңдаңыз
+        <select id="car">
+          <option value="gtr">Nissan GT-R</option>
+          <option value="supra">Toyota Supra</option>
+          <option value="ferrari">Ferrari</option>
+          <option value="lambo">Lamborghini</option>
+          <option value="bmw">BMW M4</option>
+          <option value="mazda">Mazda RX-7</option>
+        </select>
+      </label>
+
+      <button id="join" class="primary">ЖАРЫСҚА ҚОСЫЛУ</button>
+      <p id="message" class="muted"></p>
+    </section>
+
+    <section id="controlPanel" class="phone-card hidden">
+      <div class="room-label">СІЗДІҢ КӨЛІГІҢІЗ</div>
+
+      <div class="big-car car-preview" id="phoneCarPreview">
+        <span class="preview-car-shape"></span>
+        <small>3D CAR</small>
+      </div>
+
+      <div class="speed">
+        <strong id="speed">0</strong>
+        <span>KM/H</span>
+      </div>
+
+      <div class="meter">
+        <div id="meterFill"></div>
+      </div>
+
+      <p id="micState">Микрофонға рұқсат беріңіз</p>
+
+      <button id="mic" class="primary">МИКРОФОНДЫ ҚОСУ</button>
+
+      <p class="hint">
+        Көлікті жылдамдату үшін телефонға қатты дауыстап айқайлаңыз!
+      </p>
+    </section>
+
+    <p class="muted small">
+      Микрофон тек жарыс кезінде дыбыс деңгейін анықтау үшін қолданылады.
+    </p>
+  </main>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/join.js"></script>
+</body>
+</html>
