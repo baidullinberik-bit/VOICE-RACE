@@ -1,106 +1,139 @@
-
-<!doctype html>
+<!DOCTYPE html>
 <html lang="kk">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
   <title>VOICE RACE — Жарыс бөлмесі</title>
+
   <link rel="stylesheet" href="/style.css">
+
+  <!-- THREE.JS IMPORT MAP -->
+  <script type="importmap">
+  {
+    "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+    }
+  }
+  </script>
 </head>
+
 <body class="tv">
 
-<main class="shell">
+  <main class="shell">
 
-  <!-- 1. БАСТАПҚЫ ЭКРАН -->
-  <section id="lobbyScreen" class="screen lobby-screen">
-    <div class="lobby-brand">🏁 VOICE <span>RACE</span></div>
+    <header>
+      <div class="eyebrow">ONLINE MULTIPLAYER RACING</div>
 
-    <div class="qr-wrap">
-      <img id="qr" alt="Ойынға қосылу QR коды">
-      <span>Телефон камерасымен сканерлеңіз</span>
-    </div>
+      <h1>🏁 VOICE <span>RACE</span></h1>
 
-    <div class="players-count">
-      <strong id="count">0</strong>
-      <span>ТІРКЕЛГЕН ҚАТЫСУШЫ</span>
-    </div>
+      <p class="muted">
+        АЙҚАЙЛА. ЖЫЛДАМДАТ. ЖЕҢІСКЕ ЖЕТ.
+      </p>
+    </header>
 
-    <button id="start" class="primary" disabled>
-      ОЙЫНДЫ БАСТАУ
-    </button>
+    <section class="hero">
 
-    <p id="lobbyStatus" class="muted">Ойыншылардың қосылуын күтеміз</p>
-    <div class="room-code-small">БӨЛМЕ: <span id="roomCode">----</span></div>
-  </section>
+      <div class="track">
 
-
-  <!-- 2. ЖАРЫС ЭКРАНЫ -->
-  <section id="raceScreen" class="screen race-screen hidden">
-
-    <div class="race-header">
-      <div class="race-logo">🏁 VOICE <span>RACE</span></div>
-      <div id="timer" class="race-timer">01:00</div>
-      <div id="raceStatus" class="race-status">ЖАРЫСҚА ДАЙЫНДЫҚ</div>
-    </div>
-
-    <div id="countdownOverlay" class="countdown-overlay hidden">
-      <div id="countdownNumber">3</div>
-      <p>ДАЙЫНДАЛ!</p>
-    </div>
-
-    <div class="race-layout">
-
-      <aside class="leaderboard race-leaderboard">
-        <div class="section-title">🏆 ТОП-10</div>
-        <div id="topTen" class="ranking-list"></div>
-      </aside>
-
-      <section class="track">
         <div class="track-lights"></div>
+
         <div class="cars" id="cars">
-          <canvas id="race3d" aria-label="3D жарыс трассасы"></canvas>
-          <div id="threeFallback">3D көрініс жүктелуде...</div>
+
+          <canvas
+            id="race3d"
+            aria-label="3D жарыс трассасы">
+          </canvas>
+
+          <div id="threeFallback">
+            3D көрініс жүктелуде...
+          </div>
+
         </div>
-        <div class="finish-line">FINISH</div>
-      </section>
 
-    </div>
-  </section>
+        <div class="finish-line">
+          FINISH
+        </div>
 
+      </div>
 
-  <!-- 3. ҚОРЫТЫНДЫ ЭКРАН -->
-  <section id="resultScreen" class="screen result-screen hidden">
+      <div class="panel">
 
-    <div class="result-heading">🏁 ЖАРЫС АЯҚТАЛДЫ</div>
+        <div class="room-label">
+          ЖАРЫС БӨЛМЕСІ
+        </div>
 
-    <div class="winner-block">
-      <div class="winner-crown">👑</div>
-      <div class="winner-label">ЖАРЫС ЖЕҢІМПАЗЫ</div>
-      <div id="winnerName" class="winner-name">—</div>
-      <div id="winnerProgress" class="winner-progress"></div>
-    </div>
+        <div class="room-code" id="roomCode">
+          ----
+        </div>
 
-    <div class="podium-section">
-      <div class="section-title">ҮЗДІК ҮШТІК</div>
-      <div id="topThree" class="podium-list"></div>
-    </div>
+        <div class="qr-wrap">
 
-    <div class="all-ranking">
-      <div class="section-title">БАРЛЫҚ ҚАТЫСУШЫЛАР РЕЙТИНГІ</div>
-      <div id="fullRanking" class="ranking-list full-ranking-list"></div>
-    </div>
+          <img
+            id="qr"
+            alt="Қосылу QR коды">
 
-    <button id="restart" class="primary restart-button">
-      ЖАРЫСТЫ ҚАЙТА БАСТАУ
-    </button>
+          <span>
+            Телефон камерасымен сканерлеңіз
+          </span>
 
-  </section>
+        </div>
 
-  <footer>VOICE RACE · 60 СЕКУНД · VOICE CONTROL</footer>
-</main>
+        <div class="players-count">
 
-<script src="/socket.io/socket.io.js"></script>
-<script src="/tv.js"></script>
-<script type="module" src="/race3d.js"></script>
+          <strong id="count">0</strong>
+
+          <span>
+            ОЙЫНШЫ ҚОСЫЛДЫ
+          </span>
+
+        </div>
+
+        <button
+          id="start"
+          class="primary">
+          ЖАРЫСТЫ БАСТАУ
+        </button>
+
+        <p id="status" class="muted">
+          Ойыншылардың қосылуын күтеміз
+        </p>
+
+      </div>
+
+    </section>
+
+    <section class="leaderboard">
+
+      <div class="section-title">
+        ҚАТЫСУШЫЛАР
+      </div>
+
+      <div id="players" class="players">
+
+        <p class="muted">
+          Әзірге ойыншы жоқ
+        </p>
+
+      </div>
+
+    </section>
+
+    <footer>
+      VOICE RACE · 60 СЕКУНД · VOICE CONTROL
+    </footer>
+
+  </main>
+
+  <!-- SOCKET.IO -->
+  <script src="/socket.io/socket.io.js"></script>
+
+  <!-- TV GAME LOGIC -->
+  <script src="/tv.js"></script>
+
+  <!-- 3D GRAPHICS -->
+  <script type="module" src="/race3d.js"></script>
+
 </body>
 </html>
