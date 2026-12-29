@@ -29,18 +29,39 @@ const TRACK = {
   length: 102
 };
 
+// КӨЛІКТЕР
 const CAR_FILES = {
   gtr: '/assets/cars/car-01.glb',
   nissan: '/assets/cars/car-01.glb',
   'nissan-gtr': '/assets/cars/car-01.glb',
+  'car-01': '/assets/cars/car-01.glb',
+  'car-01.glb': '/assets/cars/car-01.glb',
+
   supra: '/assets/cars/car-02.glb',
   toyota: '/assets/cars/car-02.glb',
+  'toyota-supra': '/assets/cars/car-02.glb',
+  'car-02': '/assets/cars/car-02.glb',
+  'car-02.glb': '/assets/cars/car-02.glb',
+
   ferrari: '/assets/cars/car-03.glb',
+  'car-03': '/assets/cars/car-03.glb',
+  'car-03.glb': '/assets/cars/car-03.glb',
+
   lambo: '/assets/cars/car-04.glb',
   lamborghini: '/assets/cars/car-04.glb',
+  'car-04': '/assets/cars/car-04.glb',
+  'car-04.glb': '/assets/cars/car-04.glb',
+
   bmw: '/assets/cars/car-05.glb',
+  'bmw-m4': '/assets/cars/car-05.glb',
+  'car-05': '/assets/cars/car-05.glb',
+  'car-05.glb': '/assets/cars/car-05.glb',
+
   mazda: '/assets/cars/car-06.glb',
-  rx7: '/assets/cars/car-06.glb'
+  rx7: '/assets/cars/car-06.glb',
+  'mazda-rx7': '/assets/cars/car-06.glb',
+  'car-06': '/assets/cars/car-06.glb',
+  'car-06.glb': '/assets/cars/car-06.glb'
 };
 
 const COLORS = [
@@ -240,16 +261,26 @@ function makeFallbackCar(color) {
 }
 
 // ------------------------------
-// КӨЛІК МОДЕЛІН ДАЙЫНДАУ
+// КӨЛІК ТҮРІН АНЫҚТАУ
 // ------------------------------
 
 function getCarType(player) {
   const value = String(
     player.carType || player.car || player.vehicle || 'gtr'
-  ).toLowerCase();
+  ).toLowerCase().trim();
 
-  return CAR_FILES[value] ? value : 'gtr';
+  const filename = value.split('/').pop().replace(/^.*\//, '');
+
+  return CAR_FILES[value]
+    ? value
+    : CAR_FILES[filename]
+      ? filename
+      : 'gtr';
 }
+
+// ------------------------------
+// GLB МОДЕЛІН ЖҮКТЕУ
+// ------------------------------
 
 function getModel(type) {
   if (!loadedModels.has(type)) {
@@ -263,6 +294,7 @@ function getModel(type) {
       box.getSize(size);
 
       const maxDim = Math.max(size.x, size.y, size.z) || 1;
+
       model.scale.setScalar(4.8 / maxDim);
       model.updateMatrixWorld(true);
 
@@ -286,6 +318,10 @@ function getModel(type) {
   return loadedModels.get(type);
 }
 
+// ------------------------------
+// ОЙЫНШЫ КӨЛІГІН ҚҰРУ
+// ------------------------------
+
 function addPlayerCar(player, index) {
   const color = COLORS[index % COLORS.length];
   const group = new THREE.Group();
@@ -301,7 +337,8 @@ function addPlayerCar(player, index) {
     targetX: 0,
     targetZ: TRACK.startZ,
     progress: 0,
-    speed: 0
+    speed: 0,
+    displayScale: 1
   };
 
   scene.add(group);
@@ -315,7 +352,6 @@ function addPlayerCar(player, index) {
 
     const clone = model.clone(true);
 
-    // Әр ойыншының көлігіне жеке түс беру
     clone.traverse(object => {
       if (!object.isMesh) return;
 
@@ -357,6 +393,24 @@ function addPlayerCar(player, index) {
 }
 
 // ------------------------------
+// КАМЕРАНЫ БЕЙІМДЕУ
+// ------------------------------
+
+function updateCamera(count = 1) {
+  if (!camera) return;
+
+  const zoom = Math.max(1, count / 8);
+
+  camera.position.set(
+    0,
+    46 + zoom * 3,
+    34 + zoom * 5
+  );
+
+  camera.lookAt(0, 0, -29);
+}
+
+// ------------------------------
 // ОЙЫНШЫЛАРДЫ СИНХРОНДАУ
 // ------------------------------
 
@@ -367,6 +421,7 @@ function syncPlayers(room) {
 
   const players = room.players;
 
+  // Ойыннан шыққан ойыншылардың көлігін өшіру
   for (const [id, car] of cars) {
     if (!players.some(player => player.id === id)) {
       scene.remove(car);
@@ -376,10 +431,13 @@ function syncPlayers(room) {
 
   const count = Math.max(players.length, 1);
 
-  // Көліктерді экранға сыйғызу үшін аралықты автоматты есептеу
+  // Қатысушыларға қарай арақашықтық
   const gap = Math.min(3.5, Math.max(0.9, 28 / count));
   const totalWidth = (count - 1) * gap;
   const startX = -totalWidth / 2;
+
+  // Көлік өлшемін қатысушылар санына қарай реттеу
+  const scale = Math.min(1, Math.max(0.35, 8 / count));
 
   players.forEach((player, index) => {
     if (!player.id) return;
@@ -406,32 +464,12 @@ function syncPlayers(room) {
       (TRACK.finishZ - TRACK.startZ) * progress;
 
     data.speed = Number(player.speed || 0);
-
-    // Қатысушылар көбейген сайын көліктер кішірейеді
-    const scale = Math.min(1, Math.max(0.35, 8 / count));
     data.displayScale = scale;
   });
 
   raceStarted = room.status === 'racing';
+
   updateCamera(count);
-}
-
-// ------------------------------
-// КАМЕРА
-// ------------------------------
-
-function updateCamera(count = 1) {
-  if (!camera) return;
-
-  const zoom = Math.max(1, count / 8);
-
-  camera.position.set(
-    0,
-    46 + zoom * 3,
-    34 + zoom * 5
-  );
-
-  camera.lookAt(0, 0, -29);
 }
 
 // ------------------------------
@@ -442,8 +480,16 @@ function resize() {
   if (!renderer || !camera) return;
 
   const parent = canvas.parentElement;
-  const width = Math.max(320, parent?.clientWidth || window.innerWidth);
-  const height = Math.max(240, parent?.clientHeight || window.innerHeight);
+
+  const width = Math.max(
+    320,
+    parent?.clientWidth || window.innerWidth
+  );
+
+  const height = Math.max(
+    240,
+    parent?.clientHeight || window.innerHeight
+  );
 
   renderer.setSize(width, height, false);
 
@@ -478,10 +524,11 @@ function animate() {
     );
 
     const scale = data.displayScale || 1;
-
     car.scale.setScalar(scale);
 
-    const movement = raceStarted ? data.speed / 260 : 0;
+    const movement = raceStarted
+      ? data.speed / 260
+      : 0;
 
     car.position.y =
       Math.sin(performance.now() * 0.012 + car.position.x) *
@@ -514,7 +561,6 @@ function init() {
     scene.background = new THREE.Color(0x070d18);
     scene.fog = new THREE.Fog(0x070d18, 75, 180);
 
-    // Жоғарыдан қиғаш түсірілім
     camera = new THREE.PerspectiveCamera(48, 1, 0.1, 300);
     camera.position.set(0, 49, 39);
     camera.lookAt(0, 0, -29);
@@ -535,14 +581,17 @@ function init() {
       resizeObserver.observe(canvas.parentElement);
     }
 
+    // Бөлме жаңартылғанда
     window.addEventListener('voice-race-room', event => {
       syncPlayers(event.detail);
     });
 
+    // Жарыс басталғанда
     window.addEventListener('voice-race-started', () => {
       raceStarted = true;
     });
 
+    // Қайта басталғанда
     window.addEventListener('voice-race-reset', () => {
       raceStarted = false;
 
@@ -559,10 +608,12 @@ function init() {
       }
     });
 
+    // Жарыс аяқталғанда
     window.addEventListener('voice-race-finished', () => {
       raceStarted = false;
     });
 
+    // Бұрыннан келген бөлме дерегі
     if (window.voiceRaceRoom) {
       syncPlayers(window.voiceRaceRoom);
     }
