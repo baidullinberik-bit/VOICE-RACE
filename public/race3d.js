@@ -1,64 +1,54 @@
 
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-
-// ============================================
-// VOICE RACE — 3D ENGINE
-// ============================================
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import { GLTFLoader } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 
 const canvas = document.getElementById('race3d');
 const fallback = document.getElementById('threeFallback');
 
 if (!canvas) {
-  throw new Error('race3d canvas табылмады!');
+  throw new Error('VOICE RACE: #race3d canvas табылмады');
 }
 
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x080f1b);
-scene.fog = new THREE.Fog(0x080f1b, 45, 120);
+let renderer;
+let scene;
+let camera;
+let clock;
+let currentRoom = null;
+let raceStarted = false;
+let animationId = null;
 
-const camera = new THREE.PerspectiveCamera(48, 1, 0.1, 200);
-camera.position.set(0, 21, 31);
-camera.lookAt(0, 0, -25);
+const cars = new Map();
+const loader = new GLTFLoader();
 
-const renderer = new THREE.WebGLRenderer({
-  canvas,
-  antialias: true,
-  alpha: false
-});
+const TRACK = {
+  width: 32,
+  startZ: 20,
+  finishZ: -82,
+  laneGap: 3.5
+};
 
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const CAR_FILES = {
+  gtr: '/assets/cars/car-01.glb',
+  nissan: '/assets/cars/car-01.glb',
+  supra: '/assets/cars/car-02.glb',
+  toyota: '/assets/cars/car-02.glb',
+  ferrari: '/assets/cars/car-03.glb',
+  lambo: '/assets/cars/car-04.glb',
+  lamborghini: '/assets/cars/car-04.glb',
+  bmw: '/assets/cars/car-05.glb',
+  mazda: '/assets/cars/car-06.glb',
+  rx7: '/assets/cars/car-06.glb'
+};
 
-// ============================================
-// ЖАРЫҚ
-// ============================================
+const COLORS = [
+  0xe53935, 0xf4c542, 0x26a6d1,
+  0xffffff, 0x36b37e, 0xa66bdb,
+  0xff7b32, 0x4b78dc, 0xe85d9e
+];
 
-scene.add(new THREE.HemisphereLight(0xb9d9ff, 0x151d29, 2.2));
+const loadedModels = new Map();
 
-const mainLight = new THREE.DirectionalLight(0xffffff, 3);
-mainLight.position.set(-10, 25, 15);
-mainLight.castShadow = true;
-scene.add(mainLight);
-
-function addLight(x, y, z, intensity = 65, distance = 38) {
-  const light = new THREE.PointLight(0xd9edff, intensity, distance);
-  light.position.set(x, y, z);
-  scene.add(light);
-}
-
-for (let z = 10; z > -75; z -= 18) {
-  addLight(-15, 9, z);
-  addLight(15, 9, z);
-}
-
-// ============================================
-// МАТЕРИАЛДАР
-// ============================================
-
-function material(color, metalness = 0.3, roughness = 0.5) {
+function material(color, metalness = 0.4, roughness = 0.35) {
   return new THREE.MeshStandardMaterial({
     color,
     metalness,
@@ -66,7 +56,7 @@ function material(color, metalness = 0.3, roughness = 0.5) {
   });
 }
 
-function box(parent, w, h, d, mat, x, y, z) {
+function addBox(parent, w, h, d, mat, x, y, z) {
   const mesh = new THREE.Mesh(
     new THREE.BoxGeometry(w, h, d),
     mat
@@ -80,316 +70,195 @@ function box(parent, w, h, d, mat, x, y, z) {
   return mesh;
 }
 
-// ============================================
+// ------------------------------------------
 // ЖАРЫС ЖОЛЫ
-// ============================================
+// ------------------------------------------
 
-function createTrack() {
-  const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(180, 180),
-    material(0x080e17, 0.05, 0.95)
+function addTrack() {
+  const asphalt = material(0x171e27, 0.22, 0.48);
+  const edge = material(0xf3f5f7, 0.3, 0.4);
+  const yellow = material(0xffd54f, 0.25, 0.4);
+  const dark = material(0x080c12, 0.1, 0.7);
+
+  // Негізгі асфальт
+  addBox(
+    scene,
+    TRACK.width,
+    0.3,
+    125,
+    asphalt,
+    0,
+    -0.2,
+    -31
   );
 
-  ground.rotation.x = -Math.PI / 2;
-  ground.position.set(0, -0.15, -25);
-  ground.receiveShadow = true;
-  scene.add(ground);
-
-  const asphalt = new THREE.Mesh(
-    new THREE.PlaneGeometry(25, 100),
-    material(0x252e38, 0.25, 0.8)
-  );
-
-  asphalt.rotation.x = -Math.PI / 2;
-  asphalt.position.set(0, 0, -25);
-  asphalt.receiveShadow = true;
-  scene.add(asphalt);
-
-  // Жолақ сызықтары
-  for (let i = -4; i <= 4; i++) {
-    const line = new THREE.Mesh(
-      new THREE.BoxGeometry(0.045, 0.025, 100),
-      new THREE.MeshBasicMaterial({
-        color: Math.abs(i) === 4 ? 0xffc928 : 0xb7c6d5,
-        transparent: true,
-        opacity: Math.abs(i) === 4 ? 0.9 : 0.35
-      })
-    );
-
-    line.position.set(i * 2.5, 0.025, -25);
-    scene.add(line);
+  // Жолдың екі шеті
+  for (const x of [-TRACK.width / 2, TRACK.width / 2]) {
+    addBox(scene, 0.45, 0.16, 125, edge, x, 0, -31);
   }
 
-  // Жол ортасындағы үзік сызықтар
-  for (let z = 12; z > -75; z -= 8) {
-    box(
-      scene,
-      0.16, 0.025, 2.2,
-      new THREE.MeshBasicMaterial({ color: 0xffffff }),
-      0, 0.035, z
-    );
+  // Жолақ сызықтары
+  const laneCount = 8;
+
+  for (let i = 1; i < laneCount; i++) {
+    const x = -TRACK.width / 2 + i * TRACK.width / laneCount;
+
+    for (let z = 18; z > -88; z -= 9) {
+      addBox(
+        scene,
+        0.09,
+        0.025,
+        4.5,
+        edge,
+        x,
+        -0.025,
+        z
+      );
+    }
   }
 
   // Старт сызығы
-  box(
-    scene, 24, 0.04, 0.4,
-    new THREE.MeshBasicMaterial({ color: 0xffffff }),
-    0, 0.045, 14
-  );
+  addBox(scene, TRACK.width, 0.035, 0.45, yellow, 0, 0.015, TRACK.startZ);
 
   // Мәре сызығы
-  for (let x = -12; x < 12; x += 2) {
-    box(
-      scene,
-      2, 0.04, 1.2,
-      new THREE.MeshBasicMaterial({
-        color: Math.round(x / 2) % 2 === 0 ? 0xffffff : 0x111111
-      }),
-      x + 1, 0.05, -68
-    );
-  }
+  addBox(scene, TRACK.width, 0.035, 0.6, edge, 0, 0.015, TRACK.finishZ);
+
+  // Асфальттың сыртқы қара алаңы
+  addBox(scene, 70, 0.2, 150, dark, 0, -0.48, -31);
+  // Асфальтты қайтадан үстіне орналастыру
+  addBox(scene, TRACK.width, 0.3, 125, asphalt, 0, -0.2, -31);
 }
 
-// ============================================
-// СТАДИОН ТРИБУНАЛАРЫ
-// ============================================
+// ------------------------------------------
+// МӘРЕ АРКАСЫ
+// ------------------------------------------
 
-function createStadium() {
-  const standMaterial = material(0x172536, 0.3, 0.8);
-  const stepMaterial = material(0x293c50, 0.3, 0.7);
-
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 8; row++) {
-      box(
-        scene,
-        8, 1, 94,
-        row % 2 ? stepMaterial : standMaterial,
-        side * (17 + row * 1.05),
-        1.1 + row * 0.85,
-        -25
-      );
-    }
-
-    box(
-      scene, 10, 0.6, 100,
-      material(0x101b29, 0.6, 0.4),
-      side * 25, 9.2, -25
-    );
-
-    for (const z of [15, -10, -35, -60]) {
-      box(
-        scene, 0.5, 9, 0.7,
-        material(0x536579, 0.7, 0.4),
-        side * 20, 4.5, z
-      );
-    }
-  }
-
-  // Көрермендер
-  const crowd = new THREE.InstancedMesh(
-    new THREE.BoxGeometry(0.28, 0.48, 0.25),
-    material(0x8797a8, 0.1, 0.85),
-    320
-  );
-
-  const dummy = new THREE.Object3D();
-  let index = 0;
-
-  for (const side of [-1, 1]) {
-    for (let row = 0; row < 8; row++) {
-      for (let n = 0; n < 20; n++) {
-        dummy.position.set(
-          side * (14.5 + row * 1.05),
-          1.9 + row * 0.85,
-          -68 + n * 4.5
-        );
-
-        dummy.scale.set(1, 0.7 + (n % 3) * 0.2, 1);
-        dummy.updateMatrix();
-        crowd.setMatrixAt(index++, dummy.matrix);
-      }
-    }
-  }
-
-  scene.add(crowd);
-}
-
-// ============================================
-// FINISH АРКАСЫ
-// ============================================
-
-function createFinish() {
-  const structure = material(0x899aab, 0.8, 0.25);
-
-  box(scene, 0.8, 9, 1.1, structure, -12, 4.5, -68);
-  box(scene, 0.8, 9, 1.1, structure, 12, 4.5, -68);
-
-  box(
-    scene, 25, 1.25, 1.5,
-    material(0x111b28, 0.6, 0.4),
-    0, 9, -68
-  );
-
-  const signCanvas = document.createElement('canvas');
-  signCanvas.width = 512;
-  signCanvas.height = 128;
-
-  const ctx = signCanvas.getContext('2d');
-  ctx.fillStyle = '#101b28';
-  ctx.fillRect(0, 0, 512, 128);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 76px Arial';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  ctx.fillText('FINISH', 256, 64);
-
-  const signTexture = new THREE.CanvasTexture(signCanvas);
-
-  const sign = new THREE.Mesh(
-    new THREE.PlaneGeometry(11.5, 1.7),
-    new THREE.MeshBasicMaterial({ map: signTexture })
-  );
-
-  sign.position.set(0, 9, -67.1);
-  scene.add(sign);
-
-  addLight(0, 10, -65, 80, 25);
-}
-
-// ============================================
-// АЛТЫ GLB КӨЛІК
-// ============================================
-
-const CAR_FILES = {
-  gtr: '/assets/cars/car-01.glb',
-  supra: '/assets/cars/car-02.glb',
-  ferrari: '/assets/cars/car-03.glb',
-  lambo: '/assets/cars/car-04.glb',
-  lamborghini: '/assets/cars/car-04.glb',
-  bmw: '/assets/cars/car-05.glb',
-  mazda: '/assets/cars/car-06.glb',
-  rx7: '/assets/cars/car-06.glb'
-};
-
-const CAR_COLORS = [
-  0xe53935,
-  0xf4c542,
-  0x26a6d1,
-  0xeeeeee,
-  0x36b37e,
-  0xa66bdb,
-  0xff7b32,
-  0x4b78dc
-];
-
-const loader = new GLTFLoader();
-const loadedModels = new Map();
-const cars = new Map();
-
-function normalizeModel(model) {
-  const bounds = new THREE.Box3().setFromObject(model);
-  const size = bounds.getSize(new THREE.Vector3());
-  const center = bounds.getCenter(new THREE.Vector3());
-
-  // Модельді ортасына орналастыру
-  model.position.sub(center);
-
-  // Көліктердің шамалас өлшемі
-  const maxLength = 4.4;
-  const maxWidth = 2.0;
-  const maxHeight = 1.7;
-
-  const scale = Math.min(
-    maxLength / Math.max(size.x, 0.001),
-    maxWidth / Math.max(size.z, 0.001),
-    maxHeight / Math.max(size.y, 0.001)
-  );
-
-  model.scale.multiplyScalar(scale);
-
-  // Жол деңгейіне түсіру
-  const newBounds = new THREE.Box3().setFromObject(model);
-  model.position.y -= newBounds.min.y;
-
-  model.traverse(object => {
-    if (object.isMesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-    }
+function addFinishArch() {
+  const metal = material(0x9bb6d1, 0.85, 0.2);
+  const glow = new THREE.MeshStandardMaterial({
+    color: 0x00d9ff,
+    emissive: 0x007da8,
+    emissiveIntensity: 3
   });
 
-  return model;
+  const z = TRACK.finishZ - 2;
+
+  addBox(scene, 0.65, 7, 0.65, metal, -15, 3.5, z);
+  addBox(scene, 0.65, 7, 0.65, metal, 15, 3.5, z);
+  addBox(scene, 31, 0.7, 0.7, metal, 0, 7, z);
+
+  addBox(scene, 30, 0.12, 0.12, glow, 0, 7.45, z);
+
+  // Мәре аркасының жарықтары
+  const light = new THREE.PointLight(0x00bfff, 35, 30);
+  light.position.set(0, 8, z);
+  scene.add(light);
 }
 
-function loadCarModels() {
-  for (const [type, url] of Object.entries(CAR_FILES)) {
-    if (loadedModels.has(type)) continue;
+// ------------------------------------------
+// СТАДИОН ЖӘНЕ ТРИБУНАЛАР
+// ------------------------------------------
 
-    loader.load(
-      url,
-      gltf => {
-        const model = normalizeModel(gltf.scene);
-        loadedModels.set(type, model);
+function addStadium() {
+  const standMat = material(0x172638, 0.55, 0.45);
+  const seatMat = material(0x32445b, 0.35, 0.6);
+  const poleMat = material(0x778da5, 0.8, 0.3);
 
-        console.log('3D көлік жүктелді:', type, url);
+  for (const side of [-1, 1]) {
+    const x = side * 23;
 
-        // Бұрын fallback көрсетіліп тұрса, GLB моделіне ауыстыру
-        for (const car of cars.values()) {
-          if (car.userData.carType === type) {
-            replaceCarModel(car, type);
-          }
-        }
-      },
-      undefined,
-      error => {
-        console.error('GLB жүктелмеді:', url, error);
-      }
-    );
+    // Трибуна негізі
+    addBox(scene, 13, 5, 112, standMat, x, 2.1, -31);
+
+    // Қатар-қатар орындықтар
+    for (let row = 0; row < 6; row++) {
+      addBox(
+        scene,
+        11,
+        0.24,
+        110,
+        seatMat,
+        x,
+        0.8 + row * 0.72,
+        -31
+      );
+    }
+
+    // Прожектор тіректері
+    for (const z of [-72, -40, -8, 18]) {
+      const pole = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.18, 0.25, 17, 8),
+        poleMat
+      );
+
+      pole.position.set(side * 17.5, 8.5, z);
+      scene.add(pole);
+
+      const lamp = new THREE.PointLight(0xe5f4ff, 65, 52);
+      lamp.position.set(side * 17.5, 17.2, z);
+      scene.add(lamp);
+
+      const bulb = new THREE.Mesh(
+        new THREE.BoxGeometry(3.5, 0.4, 1.2),
+        new THREE.MeshStandardMaterial({
+          color: 0xffffff,
+          emissive: 0xffffff,
+          emissiveIntensity: 2
+        })
+      );
+
+      bulb.position.copy(lamp.position);
+      scene.add(bulb);
+    }
   }
 }
 
-function replaceCarModel(car, type) {
-  const source = loadedModels.get(type);
-  if (!source) return;
+// ------------------------------------------
+// ЖАРЫҚТАР
+// ------------------------------------------
 
-  if (car.userData.model) {
-    car.remove(car.userData.model);
-  }
+function addLighting() {
+  scene.add(
+    new THREE.HemisphereLight(0x9ccfff, 0x101723, 2.2)
+  );
 
-  const model = source.clone(true);
+  const main = new THREE.DirectionalLight(0xffffff, 3.5);
+  main.position.set(-18, 35, 24);
+  main.castShadow = true;
+  scene.add(main);
 
-  // Көліктің алдыңғы жағын жол бағытына қарату.
-  // Егер модель артқа қарап тұрса, Math.PI мәнін 0-ге ауыстыруға болады.
-  model.rotation.y = Math.PI;
+  const blue = new THREE.PointLight(0x147dff, 35, 100);
+  blue.position.set(-12, 9, -35);
+  scene.add(blue);
 
-  car.add(model);
-  car.userData.model = model;
+  const cyan = new THREE.PointLight(0x00d9ff, 30, 100);
+  cyan.position.set(12, 8, -60);
+  scene.add(cyan);
 }
 
-// ============================================
-// GLB ЖҮКТЕЛГЕНШЕ ҚАРАПАЙЫМ КӨЛІК
-// ============================================
+// ------------------------------------------
+// КӨЛІКТІҢ ҚАРАПАЙЫМ ҚОСАЛҚЫ НҰСҚАСЫ
+// ------------------------------------------
 
-function makeFallbackCar(index) {
+function makeFallbackCar(color) {
   const group = new THREE.Group();
 
-  const paint = material(CAR_COLORS[index % CAR_COLORS.length], 0.7, 0.25);
-  const glass = material(0x17364d, 0.6, 0.15);
-  const dark = material(0x090d13, 0.1, 0.7);
+  const paint = material(color, 0.75, 0.22);
+  const glass = material(0x142d45, 0.65, 0.15);
+  const rubber = material(0x090b0f, 0.1, 0.8);
 
-  box(group, 2.1, 0.6, 4.2, paint, 0, 0.65, 0);
-  box(group, 1.6, 0.7, 1.8, glass, 0, 1.15, 0);
-  box(group, 1.4, 0.12, 1.1, paint, 0, 1.55, 0);
+  addBox(group, 2.1, 0.65, 4.4, paint, 0, 0.75, 0);
+  addBox(group, 1.55, 0.7, 2.1, glass, 0, 1.35, 0.1);
 
-  for (const x of [-1.08, 1.08]) {
+  for (const x of [-1.05, 1.05]) {
     for (const z of [-1.35, 1.35]) {
       const wheel = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.42, 0.42, 0.22, 20),
-        dark
+        new THREE.CylinderGeometry(0.42, 0.42, 0.22, 16),
+        rubber
       );
 
       wheel.rotation.z = Math.PI / 2;
-      wheel.position.set(x, 0.43, z);
+      wheel.position.set(x, 0.42, z);
       group.add(wheel);
     }
   }
@@ -397,198 +266,200 @@ function makeFallbackCar(index) {
   return group;
 }
 
-// ============================================
-// ОЙЫНШЫНЫҢ АТЫ
-// ============================================
+// ------------------------------------------
+// GLB МОДЕЛЬДІ ҚАЛЫПҚА КЕЛТІРУ
+// ------------------------------------------
 
-function makeNameLabel(name) {
-  const labelCanvas = document.createElement('canvas');
-  labelCanvas.width = 512;
-  labelCanvas.height = 128;
+function normalizeModel(root, color) {
+  const box = new THREE.Box3().setFromObject(root);
+  const size = new THREE.Vector3();
+  box.getSize(size);
 
-  const ctx = labelCanvas.getContext('2d');
+  const maxDim = Math.max(size.x, size.y, size.z) || 1;
 
-  ctx.fillStyle = 'rgba(5,12,22,0.85)';
-  ctx.fillRect(0, 0, 512, 128);
+  root.scale.setScalar(4.8 / maxDim);
+  root.updateMatrixWorld(true);
 
-  ctx.strokeStyle = '#f4c542';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(4, 4, 504, 120);
+  const scaled = new THREE.Box3().setFromObject(root);
+  const center = new THREE.Vector3();
+  scaled.getCenter(center);
 
-  ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 42px Arial';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+  root.position.x -= center.x;
+  root.position.z -= center.z;
+  root.position.y -= scaled.min.y;
 
-  ctx.fillText(String(name).slice(0, 20), 256, 64);
+  root.traverse(object => {
+    if (!object.isMesh) return;
 
-  const texture = new THREE.CanvasTexture(labelCanvas);
+    object.castShadow = true;
+    object.receiveShadow = true;
 
-  const sprite = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: texture,
-      transparent: true,
-      depthTest: false
-    })
-  );
+    const mats = Array.isArray(object.material)
+      ? object.material
+      : [object.material];
 
-  sprite.position.set(0, 3, 0);
-  sprite.scale.set(4.2, 1.05, 1);
+    const updated = mats.map(old => {
+      if (!old) return old;
 
-  return sprite;
+      const mat = old.clone();
+      const name = `${object.name} ${mat.name}`.toLowerCase();
+
+      if (
+        !/glass|window|tire|tyre|rubber|wheel|rim|light|lamp|chrome|metal|brake/.test(name)
+      ) {
+        if (mat.color) {
+          mat.color.lerp(new THREE.Color(color), 0.32);
+        }
+      }
+
+      return mat;
+    });
+
+    object.material = Array.isArray(object.material)
+      ? updated
+      : updated[0];
+  });
+
+  return root;
 }
 
-// ============================================
-// ОЙЫНШЫ КӨЛІГІН ЖАСАУ
-// ============================================
+function loadCarModel(type, color) {
+  const url = CAR_FILES[type];
+
+  if (!url) return Promise.resolve(null);
+
+  return loader.loadAsync(url).then(gltf => {
+    const model = gltf.scene.clone(true);
+    return normalizeModel(model, color);
+  }).catch(error => {
+    console.error('Көлік моделін жүктеу қатесі:', url, error);
+    return null;
+  });
+}
+
+// ------------------------------------------
+// ОЙЫНШЫ КӨЛІГІ
+// ------------------------------------------
 
 function getCarType(player) {
-  const type = String(
+  const value = String(
     player.carType || player.car || player.vehicle || 'gtr'
   ).toLowerCase();
 
-  return CAR_FILES[type] ? type : 'gtr';
+  return CAR_FILES[value] ? value : 'gtr';
 }
 
-function makePlayerCar(player, index) {
+function addPlayerCar(player, index) {
+  const color = COLORS[index % COLORS.length];
   const group = new THREE.Group();
-  const type = getCarType(player);
 
-  group.userData.playerId = String(
-    player.id || player.socketId || player.name || `player-${index}`
-  );
+  const fallbackCar = makeFallbackCar(color);
+  group.add(fallbackCar);
 
-  group.userData.carType = type;
-  group.userData.targetX = 0;
-  group.userData.targetZ = 12;
-  group.userData.speedFactor = 0;
+  group.userData = {
+    playerId: player.id,
+    carType: getCarType(player),
+    color,
+    fallbackCar,
+    targetX: 0,
+    targetZ: TRACK.startZ,
+    progress: 0
+  };
 
-  group.add(makeNameLabel(player.name || `Ойыншы ${index + 1}`));
+  scene.add(group);
 
-  const model = loadedModels.get(type);
+  cars.set(player.id, group);
 
-  if (model) {
-    const cloned = model.clone(true);
-    cloned.rotation.y = Math.PI;
-    group.add(cloned);
-    group.userData.model = cloned;
-  } else {
-    const fallbackCar = makeFallbackCar(index);
-    group.add(fallbackCar);
-    group.userData.model = fallbackCar;
+  const type = group.userData.carType;
+
+  if (!loadedModels.has(type)) {
+    loadedModels.set(type, loadCarModel(type, color));
   }
+
+  loadedModels.get(type).then(model => {
+    if (!model || !cars.has(player.id)) return;
+
+    const car = cars.get(player.id);
+    if (!car) return;
+
+    const data = car.userData;
+    car.remove(data.fallbackCar);
+
+    const clone = model.clone(true);
+    car.add(clone);
+
+    data.model = clone;
+  });
 
   return group;
 }
 
-// ============================================
-// ПРОГРЕСС
-// ============================================
-
-function getProgress(player) {
-  const value = Number(player.progress ?? player.percent ?? 0);
-
-  if (!Number.isFinite(value)) return 0;
-
-  return THREE.MathUtils.clamp(value / 100, 0, 1);
-}
-
-// ============================================
-// ОЙЫНШЫЛАРДЫ 3D АЛАҢҒА ҚОСУ
-// ============================================
-
-let currentRoom = null;
-let raceStarted = false;
+// ------------------------------------------
+// ОЙЫНШЫЛАРДЫ ЖОЛАҚТАРҒА ОРНАЛАСТЫРУ
+// ------------------------------------------
 
 function syncPlayers(room) {
   if (!room || !Array.isArray(room.players)) return;
 
   currentRoom = room;
 
-  raceStarted = room.status === 'racing';
+  const players = room.players;
 
-  const activeIds = new Set();
-
-  room.players.forEach((player, index) => {
-    const id = String(
-      player.id || player.socketId || player.name || `player-${index}`
-    );
-
-    activeIds.add(id);
-
-    let car = cars.get(id);
-
-    if (!car) {
-      car = makePlayerCar(player, index);
-      cars.set(id, car);
-      scene.add(car);
-    }
-
-    // Ойыншыларды жолақтарға орналастыру
-    const lane = index % 9;
-    const laneX = (lane - 4) * 2.5;
-
-    car.userData.targetX = laneX;
-    car.userData.targetZ = 12 - getProgress(player) * 80;
-
-    // Аты өзгерсе, тақтайшасын жаңарту
-    const label = car.children.find(
-      child => child.isSprite
-    );
-
-    if (label) {
-      car.remove(label);
-      label.material.map.dispose();
-      label.material.dispose();
-    }
-
-    car.add(makeNameLabel(player.name || `Ойыншы ${index + 1}`));
-
-    if (!raceStarted) {
-      car.position.set(laneX, 0, 12);
-    }
-  });
-
-  // Ойыннан шыққан қатысушының көлігін алып тастау
-  for (const [id, car] of cars.entries()) {
-    if (!activeIds.has(id)) {
+  // Бөлмеден шыққан ойыншылардың көліктерін алып тастау
+  for (const [id, car] of cars) {
+    if (!players.some(player => player.id === id)) {
       scene.remove(car);
       cars.delete(id);
     }
   }
+
+  const count = Math.max(players.length, 1);
+  const gap = Math.min(
+    TRACK.laneGap,
+    (TRACK.width - 4) / count
+  );
+
+  const totalWidth = (count - 1) * gap;
+  const startX = -totalWidth / 2;
+
+  players.forEach((player, index) => {
+    let car = cars.get(player.id);
+
+    if (!car) {
+      car = addPlayerCar(player, index);
+    }
+
+    const data = car.userData;
+
+    data.targetX = startX + index * gap;
+    data.progress = Number(player.progress || 0);
+
+    const progress = THREE.MathUtils.clamp(
+      data.progress / 100,
+      0,
+      1
+    );
+
+    data.targetZ =
+      TRACK.startZ +
+      (TRACK.finishZ - TRACK.startZ) * progress;
+
+    data.speed = Number(player.speed || 0);
+  });
+
+  raceStarted = room.status === 'racing';
 }
 
-// ============================================
-// TV.JS-ПЕН БАЙЛАНЫС
-// ============================================
-
-window.addEventListener('voice-race-room', event => {
-  syncPlayers(event.detail);
-});
-
-window.addEventListener('voice-race-started', () => {
-  raceStarted = true;
-});
-
-window.addEventListener('voice-race-reset', () => {
-  raceStarted = false;
-
-  for (const car of cars.values()) {
-    car.position.set(car.userData.targetX || 0, 0, 12);
-    car.userData.targetZ = 12;
-    car.userData.speedFactor = 0;
-  }
-});
-
-// ============================================
-// ЭКРАН ӨЛШЕМІ
-// ============================================
+// ------------------------------------------
+// КАМЕРА ӨЛШЕМІ
+// ------------------------------------------
 
 function resize() {
-  const parent = canvas.parentElement;
+  if (!renderer || !camera) return;
 
-  const width = Math.max(320, parent.clientWidth);
-  const height = Math.max(220, parent.clientHeight);
+  const parent = canvas.parentElement;
+  const width = Math.max(320, parent?.clientWidth || window.innerWidth);
+  const height = Math.max(240, parent?.clientHeight || window.innerHeight);
 
   renderer.setSize(width, height, false);
 
@@ -596,107 +467,127 @@ function resize() {
   camera.updateProjectionMatrix();
 }
 
-window.addEventListener('resize', resize);
-
-// ============================================
+// ------------------------------------------
 // АНИМАЦИЯ
-// ============================================
-
-const clock = new THREE.Clock();
+// ------------------------------------------
 
 function animate() {
-  requestAnimationFrame(animate);
+  animationId = requestAnimationFrame(animate);
 
   const delta = Math.min(clock.getDelta(), 0.05);
 
   for (const car of cars.values()) {
     const data = car.userData;
 
-    if (raceStarted) {
-      const previousZ = car.position.z;
+    car.position.x = THREE.MathUtils.damp(
+      car.position.x,
+      data.targetX,
+      5,
+      delta
+    );
 
-      car.position.z = THREE.MathUtils.damp(
-        car.position.z,
-        data.targetZ,
-        3.8,
-        delta
-      );
+    car.position.z = THREE.MathUtils.damp(
+      car.position.z,
+      data.targetZ,
+      raceStarted ? 3.5 : 5,
+      delta
+    );
 
-      car.position.x = THREE.MathUtils.damp(
-        car.position.x,
-        data.targetX,
-        5.5,
-        delta
-      );
+    const movement = raceStarted ? data.speed / 260 : 0;
 
-      const movement = Math.abs(car.position.z - previousZ);
-
-      data.speedFactor = THREE.MathUtils.damp(
-        data.speedFactor || 0,
-        delta > 0 ? movement / delta : 0,
-        4,
-        delta
-      );
-
-      car.position.y =
-        Math.sin(performance.now() * 0.012) *
-        Math.min(data.speedFactor / 90, 0.025);
-
-    } else {
-      car.position.z = THREE.MathUtils.damp(
-        car.position.z,
-        12,
-        5,
-        delta
-      );
-
-      car.position.x = THREE.MathUtils.damp(
-        car.position.x,
-        data.targetX,
-        5,
-        delta
-      );
-
-      car.position.y = 0;
-    }
+    car.position.y =
+      Math.sin(performance.now() * 0.012 + car.position.x) *
+      0.018 * movement;
   }
 
   renderer.render(scene, camera);
 }
 
-// ============================================
-// ІСКЕ ҚОСУ
-// ============================================
+// ------------------------------------------
+// 3D САХНАНЫ ІСКЕ ҚОСУ
+// ------------------------------------------
 
 function init() {
-  createTrack();
-  createStadium();
-  createFinish();
+  try {
+    renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false
+    });
 
-  resize();
+    renderer.setPixelRatio(
+      Math.min(window.devicePixelRatio || 1, 1.8)
+    );
 
-  loadCarModels();
+    renderer.shadowMap.enabled = true;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
 
-  // 3D модуль кеш ашылса, бөлмедегі ойыншыларды алу
-  if (window.voiceRaceRoom) {
-    syncPlayers(window.voiceRaceRoom);
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x070d18);
+    scene.fog = new THREE.Fog(0x070d18, 75, 160);
+
+    // Жоғарыдан қиғаш камера
+    camera = new THREE.PerspectiveCamera(48, 1, 0.1, 250);
+    camera.position.set(0, 46, 34);
+    camera.lookAt(0, 0, -29);
+
+    addLighting();
+    addTrack();
+    addStadium();
+    addFinishArch();
+
+    clock = new THREE.Clock();
+
+    resize();
+
+    window.addEventListener('resize', resize);
+
+    if (window.ResizeObserver && canvas.parentElement) {
+      new ResizeObserver(resize).observe(canvas.parentElement);
+    }
+
+    window.addEventListener('voice-race-room', event => {
+      syncPlayers(event.detail);
+    });
+
+    window.addEventListener('voice-race-started', () => {
+      raceStarted = true;
+    });
+
+    window.addEventListener('voice-race-reset', () => {
+      raceStarted = false;
+
+      if (currentRoom) {
+        syncPlayers({
+          ...currentRoom,
+          status: 'lobby',
+          players: currentRoom.players.map(player => ({
+            ...player,
+            progress: 0,
+            speed: 0
+          }))
+        });
+      }
+    });
+
+    if (window.voiceRaceRoom) {
+      syncPlayers(window.voiceRaceRoom);
+    }
+
+    animate();
+
+    if (fallback) fallback.style.display = 'none';
+
+    console.log('VOICE RACE 3D дайын');
+  } catch (error) {
+    console.error('VOICE RACE 3D қатесі:', error);
+
+    if (fallback) {
+      fallback.style.display = 'block';
+      fallback.textContent =
+        '3D көріністі ашу мүмкін болмады. Консоль қатесін тексеріңіз.';
+    }
   }
-
-  if (fallback) {
-    fallback.textContent = '3D жарыс алаңы дайындалуда...';
-  }
-
-  animate();
-
-  console.log('VOICE RACE 3D іске қосылды');
 }
 
-try {
-  init();
-} catch (error) {
-  console.error('VOICE RACE 3D қатесі:', error);
-
-  if (fallback) {
-    fallback.textContent = '3D қатесі: ' + error.message;
-  }
-}
+init();
