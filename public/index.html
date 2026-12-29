@@ -5,7 +5,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#070d18">
-
   <title>VOICE RACE — Жарыс бөлмесі</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -24,9 +23,7 @@
       --muted: #8da2bd;
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     html, body {
       width: 100%;
@@ -38,20 +35,11 @@
       font-family: Inter, sans-serif;
     }
 
-    body {
-      position: relative;
-    }
-
-    button {
-      font-family: inherit;
-    }
-
-    .hidden {
-      display: none !important;
-    }
+    body { position: relative; }
+    button { font-family: inherit; }
+    .hidden { display: none !important; }
 
     /* 3D ЖАРЫС АЛАҢЫ */
-
     #race3d {
       position: fixed;
       inset: 0;
@@ -79,7 +67,6 @@
     }
 
     /* ОРТАҚ ТАҚЫРЫП */
-
     .game-brand {
       font-family: Orbitron, sans-serif;
       font-weight: 900;
@@ -97,7 +84,6 @@
     }
 
     /* БАСТАПҚЫ ЭКРАН */
-
     #lobbyScreen {
       position: fixed;
       z-index: 10;
@@ -247,6 +233,25 @@
       font-size: 12px;
     }
 
+    /* ҚАТЫСУШЫЛАР ТІЗІМІ */
+    #players {
+      max-height: 150px;
+      overflow-y: auto;
+      margin-top: 12px;
+      padding: 8px;
+      border: 1px solid rgba(0, 234, 255, .15);
+      border-radius: 10px;
+      background: rgba(0, 0, 0, .18);
+    }
+
+    #players:empty {
+      display: none;
+    }
+
+    #players .muted {
+      margin: 0;
+    }
+
     .lobby-footer {
       margin-top: 24px;
       color: #71869f;
@@ -256,7 +261,6 @@
     }
 
     /* ЖАРЫС ЭКРАНЫ */
-
     #raceScreen {
       position: fixed;
       z-index: 5;
@@ -281,7 +285,6 @@
     }
 
     /* ОҢ ЖАҚТАҒЫ ТАЙМЕР */
-
     .race-info {
       position: absolute;
       top: 22px;
@@ -321,7 +324,6 @@
     }
 
     /* СОЛ ЖАҚТАҒЫ ТОП-10 */
-
     #topTenPanel {
       position: absolute;
       top: 22px;
@@ -366,9 +368,7 @@
       font-size: 11px;
     }
 
-    .ranking-row:last-child {
-      border-bottom: 0;
-    }
+    .ranking-row:last-child { border-bottom: 0; }
 
     .rank-number {
       color: var(--cyan);
@@ -377,17 +377,9 @@
       font-weight: 900;
     }
 
-    .ranking-row:nth-child(1) .rank-number {
-      color: #ffd166;
-    }
-
-    .ranking-row:nth-child(2) .rank-number {
-      color: #d7e4f0;
-    }
-
-    .ranking-row:nth-child(3) .rank-number {
-      color: #d99b65;
-    }
+    .ranking-row:nth-child(1) .rank-number { color: #ffd166; }
+    .ranking-row:nth-child(2) .rank-number { color: #d7e4f0; }
+    .ranking-row:nth-child(3) .rank-number { color: #d99b65; }
 
     .ranking-row b {
       overflow: hidden;
@@ -413,7 +405,6 @@
     }
 
     /* КЕРІ САНАҚ */
-
     #countdownOverlay {
       position: fixed;
       z-index: 20;
@@ -457,7 +448,6 @@
     }
 
     /* НӘТИЖЕ ЭКРАНЫ */
-
     #resultScreen {
       position: fixed;
       z-index: 30;
@@ -556,9 +546,7 @@
       background: rgba(255, 209, 102, .09);
     }
 
-    .podium-medal {
-      font-size: 32px;
-    }
+    .podium-medal { font-size: 32px; }
 
     .podium-place {
       color: var(--muted);
@@ -616,11 +604,8 @@
     }
 
     /* МОБИЛЬДІК БЕЙІМДЕУ */
-
     @media (max-width: 700px) {
-      .lobby-card {
-        padding: 22px 17px;
-      }
+      .lobby-card { padding: 22px 17px; }
 
       .qr-frame {
         width: 190px;
@@ -647,9 +632,7 @@
       }
 
       .rank-number,
-      .rank-progress {
-        font-size: 9px;
-      }
+      .rank-progress { font-size: 9px; }
 
       .race-info {
         top: 12px;
@@ -658,13 +641,8 @@
         padding: 9px 5px;
       }
 
-      #timer {
-        font-size: 24px;
-      }
-
-      .timer-label {
-        font-size: 8px;
-      }
+      #timer { font-size: 24px; }
+      .timer-label { font-size: 8px; }
 
       #raceStatus {
         font-size: 8px;
@@ -677,31 +655,15 @@
         letter-spacing: 1px;
       }
 
-      .result-card {
-        padding: 20px 12px;
-      }
-
-      #topThree {
-        gap: 6px;
-      }
-
-      .podium-card {
-        padding: 12px 5px;
-      }
-
-      .podium-card b {
-        font-size: 10px;
-      }
-
-      .podium-medal {
-        font-size: 25px;
-      }
+      .result-card { padding: 20px 12px; }
+      #topThree { gap: 6px; }
+      .podium-card { padding: 12px 5px; }
+      .podium-card b { font-size: 10px; }
+      .podium-medal { font-size: 25px; }
     }
 
     @media (max-height: 650px) {
-      .lobby-card {
-        padding: 18px;
-      }
+      .lobby-card { padding: 18px; }
 
       .qr-frame {
         width: 160px;
@@ -709,9 +671,7 @@
         margin: 12px auto;
       }
 
-      .lobby-footer {
-        margin-top: 12px;
-      }
+      .lobby-footer { margin-top: 12px; }
     }
   </style>
 </head>
@@ -756,7 +716,7 @@
         Телефон камерасымен QR кодты сканерлеңіз
       </div>
 
-      <!-- Бөлме коды қажет болса да, экранда көрсетілмейді -->
+      <!-- БӨЛМЕ КОДЫ ЭКРАНДА КӨРСЕТІЛМЕЙДІ -->
       <div style="display:none">
         <span id="roomCode"></span>
       </div>
@@ -774,6 +734,11 @@
         Ойыншылардың қосылуын күтеміз
       </div>
 
+      <!-- tv.js ОСЫ ЖЕРГЕ ҚАТЫСУШЫЛАРДЫ ШЫҒАРАДЫ -->
+      <div id="players">
+        <p class="muted">Әзірге ойыншы жоқ</p>
+      </div>
+
       <div class="lobby-footer">
         VOICE RACE · 60 СЕКУНД · VOICE CONTROL
       </div>
@@ -786,7 +751,6 @@
 
     <h2>🏁 VOICE RACE</h2>
 
-    <!-- Сол жақ ТОП-10 -->
     <aside id="topTenPanel">
       <div class="ranking-title">
         🏆 ТОП-10 ОЙЫНШЫ
@@ -797,7 +761,6 @@
       </div>
     </aside>
 
-    <!-- Оң жақ таймер -->
     <div class="race-info">
       <div class="timer-label">ҚАЛҒАН УАҚЫТ</div>
       <div id="timer">01:00</div>
@@ -826,9 +789,7 @@
 
       <div class="winner-label">БАС ЖҮЛДЕ ИЕГЕРІ</div>
 
-      <div id="winnerName">
-        Жеңімпаз
-      </div>
+      <div id="winnerName">Жеңімпаз</div>
 
       <div id="winnerProgress"></div>
 
