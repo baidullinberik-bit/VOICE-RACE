@@ -20,6 +20,16 @@ function escapeHtml(value) {
   })[char]);
 }
 
+function setText(id, value) {
+  const element = $(id);
+  if (element) element.textContent = value;
+}
+
+function setHTML(id, value) {
+  const element = $(id);
+  if (element) element.innerHTML = value;
+}
+
 function showScreen(screenId) {
   ['lobbyScreen', 'raceScreen', 'resultScreen'].forEach(id => {
     const element = $(id);
@@ -37,10 +47,7 @@ function sendRoomTo3D(room) {
   }));
 }
 
-// ------------------------------
 // ОЙЫНШЫЛАРДЫ СҰРЫПТАУ
-// ------------------------------
-
 function sortPlayers(players) {
   return [...(players || [])].sort((a, b) => {
     const progressA = Number(a.progress || 0);
@@ -53,14 +60,7 @@ function sortPlayers(players) {
     const speedA = Number(a.speed || 0);
     const speedB = Number(b.speed || 0);
 
-    if (speedB !== speedA) {
-      return speedB - speedA;
-    }
-
-    return String(a.name || '').localeCompare(
-      String(b.name || ''),
-      'kk'
-    );
+    return speedB - speedA;
   });
 }
 
@@ -71,14 +71,23 @@ function getProgress(player) {
   );
 }
 
-// ------------------------------
 // ОЙЫНШЫЛАР ТІЗІМІ
-// ------------------------------
-
 function showPlayers(players) {
-  $('count').textContent = players.length;
+  const countElement = $('count');
+  const playersElement = $('players');
 
-  $('players').innerHTML = players.length
+  players = Array.isArray(players) ? players : [];
+
+  if (countElement) {
+    countElement.textContent = players.length;
+  }
+
+  if (!playersElement) {
+    console.error('HTML ішінде id="players" элементі табылмады!');
+    return;
+  }
+
+  playersElement.innerHTML = players.length
     ? players.map((player, index) => `
         <div class="player-chip">
           ${CAR_ICONS[index % CAR_ICONS.length]}
@@ -88,66 +97,59 @@ function showPlayers(players) {
     : '<p class="muted">Әзірге ойыншы жоқ</p>';
 }
 
-// ------------------------------
-// ТОП-10 РЕЙТИНГІ
-// ------------------------------
-
+// ТОП-10
 function updateRanking(players) {
   const ranked = sortPlayers(players);
   const topTen = ranked.slice(0, 10);
 
-  $('topTen').innerHTML = `
+  setHTML('topTen', `
     <div class="ranking-heading">
       🏆 ТОП-10 ОЙЫНШЫ
     </div>
 
-    ${topTen.map((player, index) => {
-      const progress = getProgress(player);
+    ${topTen.map((player, index) => `
+      <div class="ranking-row">
+        <span class="ranking-name">
+          <b class="rank-number">${index + 1}</b>
+          ${escapeHtml(player.name)}
+        </span>
 
-      return `
-        <div class="ranking-row">
-          <span class="ranking-name">
-            <b class="rank-number">${index + 1}</b>
-            ${escapeHtml(player.name)}
-          </span>
-
-          <span class="ranking-score">
-            ${Math.round(progress)}%
-          </span>
-        </div>
-      `;
-    }).join('')}
+        <span class="ranking-score">
+          ${Math.round(getProgress(player))}%
+        </span>
+      </div>
+    `).join('')}
 
     ${ranked.length === 0
       ? '<p class="muted">Рейтинг әзірге бос</p>'
       : ''
     }
-  `;
+  `);
 }
 
-// ------------------------------
 // БӨЛМЕ КҮЙІ
-// ------------------------------
-
 function updateLobbyStatus(room) {
+  if (!room) return;
+
   if (room.status === 'lobby') {
-    $('status').textContent = 'Ойыншылардың қосылуын күтеміз';
+    setText('status', 'Ойыншылардың қосылуын күтеміз');
   } else if (room.status === 'countdown') {
-    $('status').textContent = 'ЖАРЫС БАСТАЛУҒА ДАЙЫНДАЛУДА';
+    setText('status', 'ЖАРЫС БАСТАЛУҒА ДАЙЫНДАЛУДА');
   } else if (room.status === 'racing') {
-    $('status').textContent = '🏁 ЖАРЫС ЖҮРУДЕ!';
+    setText('status', '🏁 ЖАРЫС ЖҮРУДЕ!');
   } else if (room.status === 'finished') {
-    $('status').textContent = 'ЖАРЫС АЯҚТАЛДЫ';
+    setText('status', 'ЖАРЫС АЯҚТАЛДЫ');
   }
 
-  $('start').disabled =
-    !room.players?.length || room.status !== 'lobby';
+  const startButton = $('start');
+
+  if (startButton) {
+    startButton.disabled =
+      !room.players?.length || room.status !== 'lobby';
+  }
 }
 
-// ------------------------------
 // ТАЙМЕР
-// ------------------------------
-
 function startTimer(endsAt) {
   clearInterval(timerInterval);
 
@@ -157,11 +159,10 @@ function startTimer(endsAt) {
       Math.ceil((endsAt - Date.now()) / 1000)
     );
 
-    $('timer').textContent = remaining;
+    setText('timer', remaining);
 
     if (remaining <= 0) {
       clearInterval(timerInterval);
-      timerInterval = null;
     }
   }
 
@@ -169,17 +170,16 @@ function startTimer(endsAt) {
   timerInterval = setInterval(tick, 250);
 }
 
-// ------------------------------
 // КЕРІ САНАУ
-// ------------------------------
-
 function startCountdown(seconds = 3) {
   clearInterval(countdownInterval);
 
   showScreen('raceScreen');
 
-  $('countdownOverlay').classList.remove('hidden');
-  $('countdownNumber').textContent = seconds;
+  const overlay = $('countdownOverlay');
+  if (overlay) overlay.classList.remove('hidden');
+
+  setText('countdownNumber', seconds);
 
   let remaining = seconds;
 
@@ -187,107 +187,92 @@ function startCountdown(seconds = 3) {
     remaining--;
 
     if (remaining > 0) {
-      $('countdownNumber').textContent = remaining;
+      setText('countdownNumber', remaining);
     } else {
       clearInterval(countdownInterval);
-      countdownInterval = null;
 
-      $('countdownOverlay').classList.add('hidden');
-      $('raceStatus').textContent = '🏁 ЖАРЫС БАСТАЛДЫ!';
+      if (overlay) overlay.classList.add('hidden');
+
+      setText('raceStatus', '🏁 ЖАРЫС БАСТАЛДЫ!');
     }
   }, 1000);
 }
 
-// ------------------------------
-// ҚОРЫТЫНДЫ РЕЙТИНГ
-// ------------------------------
-
+// ЖАРЫС НӘТИЖЕСІ
 function showResults(result) {
   clearInterval(timerInterval);
   clearInterval(countdownInterval);
 
-  timerInterval = null;
-  countdownInterval = null;
+  const overlay = $('countdownOverlay');
+  if (overlay) overlay.classList.add('hidden');
 
-  $('countdownOverlay').classList.add('hidden');
+  const ranking = result?.ranking || result?.players || [];
 
-  // Сервер жіберген дайын рейтингті сақтау
-  const ranking = [...(result.ranking || result.players || [])]
-    .sort((a, b) => Number(a.place || 999999) - Number(b.place || 999999));
-
-  // Жеңімпазды сервердің жауабынан тікелей алу
-  const winner = result.winner || ranking[0] || null;
-
-  // Жеңімпаздың рейтингтегі нәтижесі
-  const winnerResult = winner
-    ? ranking.find(player => player.id === winner.id)
-    : null;
+  // Сервер жіберген жеңімпазды бірінші орынға қоямыз
+  const winner = result?.winner || ranking[0] || null;
 
   showScreen('resultScreen');
 
-  $('winnerName').textContent = winner
-    ? `🏆 ${winner.name}`
-    : 'ЖЕҢІМПАЗ АНЫҚТАЛМАДЫ';
+  setText(
+    'winnerName',
+    winner ? `🏆 ${escapeHtml(winner.name)}` : 'ЖЕҢІМПАЗ АНЫҚТАЛМАДЫ'
+  );
 
-  $('winnerProgress').textContent = winnerResult
-    ? `Нәтижесі: ${Math.round(getProgress(winnerResult))}%`
-    : winner
-      ? 'Жеңімпаз анықталды!'
-      : '';
+  setText(
+    'winnerProgress',
+    winner
+      ? `Нәтижесі: ${Math.round(getProgress(winner))}%`
+      : ''
+  );
 
-  // ҮЗДІК ҮШТІК
-  $('topThree').innerHTML = ranking.slice(0, 3).map((player, index) => {
-    const place = Number(player.place) || index + 1;
+  const sorted = [...ranking].sort((a, b) =>
+    Number(a.place || 999999) - Number(b.place || 999999)
+  );
 
-    return `
-      <div class="ranking-row">
-        <span class="ranking-name">
-          <b class="rank-number">${place}</b>
-          ${escapeHtml(player.name)}
-        </span>
+  setHTML('topThree', sorted.slice(0, 3).map((player, index) => `
+    <div class="ranking-row">
+      <span class="ranking-name">
+        <b class="rank-number">${player.place || index + 1}</b>
+        ${escapeHtml(player.name)}
+      </span>
+      <b>${Math.round(getProgress(player))}%</b>
+    </div>
+  `).join('') || '<p>Нәтиже жоқ</p>');
 
-        <b>${Math.round(getProgress(player))}%</b>
-      </div>
-    `;
-  }).join('') || '<p>Нәтиже жоқ</p>';
-
-  // ТОЛЫҚ РЕЙТИНГ
-  $('fullRanking').innerHTML = ranking.map((player, index) => {
-    const place = Number(player.place) || index + 1;
-
-    return `
-      <div class="ranking-row">
-        <span class="ranking-name">
-          <b class="rank-number">${place}</b>
-          ${escapeHtml(player.name)}
-        </span>
-
-        <b>${Math.round(getProgress(player))}%</b>
-      </div>
-    `;
-  }).join('') || '<p>Нәтиже жоқ</p>';
+  setHTML('fullRanking', sorted.map((player, index) => `
+    <div class="ranking-row">
+      <span class="ranking-name">
+        <b class="rank-number">${player.place || index + 1}</b>
+        ${escapeHtml(player.name)}
+      </span>
+      <b>${Math.round(getProgress(player))}%</b>
+    </div>
+  `).join('') || '<p>Нәтиже жоқ</p>');
 }
 
-// ------------------------------
-// QR КОД ЖӘНЕ БӨЛМЕ АШУ
-// ------------------------------
-
+// БӨЛМЕ ҚҰРУ
 function createRoom() {
+  const status = $('status');
+
   socket.emit('room:create', {}, result => {
     if (!result?.ok) {
-      $('status').textContent = 'Бөлмені ашу мүмкін болмады';
+      if (status) status.textContent = 'Бөлмені ашу мүмкін болмады';
       return;
     }
 
     roomCode = result.room.code;
 
-    $('roomCode').textContent = '';
+    setText('roomCode', '');
 
     const joinUrl =
       `${location.origin}/join.html?code=${encodeURIComponent(roomCode)}`;
 
-    $('qr').src =
-      `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(joinUrl)}`;
+    const qr = $('qr');
+
+    if (qr) {
+      qr.src =
+        `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(joinUrl)}`;
+    }
 
     currentRoom = result.room;
 
@@ -297,10 +282,7 @@ function createRoom() {
   });
 }
 
-// ------------------------------
 // БӨЛМЕ ЖАҢАРТЫЛДЫ
-// ------------------------------
-
 socket.on('room:update', room => {
   if (!roomCode || room.code !== roomCode) return;
 
@@ -318,27 +300,21 @@ socket.on('room:update', room => {
   }
 });
 
-// ------------------------------
 // КЕРІ САНАУ
-// ------------------------------
-
 socket.on('race:countdown', data => {
   startCountdown(data?.seconds || 3);
 });
 
-// ------------------------------
 // ЖАРЫС БАСТАЛДЫ
-// ------------------------------
-
 socket.on('race:started', data => {
   clearInterval(countdownInterval);
-  countdownInterval = null;
 
-  $('countdownOverlay').classList.add('hidden');
+  const overlay = $('countdownOverlay');
+  if (overlay) overlay.classList.add('hidden');
 
   showScreen('raceScreen');
 
-  $('raceStatus').textContent = '🏁 ЖАРЫС БАСТАЛДЫ!';
+  setText('raceStatus', '🏁 ЖАРЫС БАСТАЛДЫ!');
 
   const endsAt = Number(data?.endsAt) || Date.now() + 60000;
 
@@ -353,10 +329,7 @@ socket.on('race:started', data => {
   }));
 });
 
-// ------------------------------
 // ЖАРЫС АЯҚТАЛДЫ
-// ------------------------------
-
 socket.on('race:finished', result => {
   showResults(result);
 
@@ -365,27 +338,22 @@ socket.on('race:finished', result => {
   }));
 });
 
-// ------------------------------
 // ҚАЙТА БАСТАУ
-// ------------------------------
-
 function resetGame(room) {
   clearInterval(timerInterval);
   clearInterval(countdownInterval);
 
-  timerInterval = null;
-  countdownInterval = null;
+  setText('timer', '60');
+  setText('raceStatus', 'ЖАРЫСҚА ДАЙЫНДАЛЫҢЫЗ!');
 
-  $('timer').textContent = '60';
-  $('raceStatus').textContent = 'ЖАРЫСҚА ДАЙЫНДАЛЫҢЫЗ!';
-  $('topTen').innerHTML = '';
+  setHTML('topTen', '');
+  setText('winnerName', 'ЖЕҢІМПАЗ');
+  setText('winnerProgress', '');
+  setHTML('topThree', '');
+  setHTML('fullRanking', '');
 
-  $('winnerName').textContent = 'ЖЕҢІМПАЗ';
-  $('winnerProgress').textContent = '';
-  $('topThree').innerHTML = '';
-  $('fullRanking').innerHTML = '';
-
-  $('countdownOverlay').classList.add('hidden');
+  const overlay = $('countdownOverlay');
+  if (overlay) overlay.classList.add('hidden');
 
   showScreen('lobbyScreen');
 
@@ -404,57 +372,64 @@ socket.on('race:reset', room => {
   resetGame(room);
 });
 
-// ------------------------------
-// ҚАТЕЛЕР
-// ------------------------------
-
+// ҚОСЫЛУ ҚАТЕСІ
 socket.on('connect_error', error => {
-  $('status').textContent = 'Серверге қосылу қатесі';
+  setText('status', 'Серверге қосылу қатесі');
   console.error('Socket connection error:', error);
 });
 
-// ------------------------------
 // ЖАРЫСТЫ БАСТАУ
-// ------------------------------
+const startButton = $('start');
 
-$('start').addEventListener('click', () => {
-  if (!roomCode || !currentRoom?.players?.length) return;
+if (startButton) {
+  startButton.addEventListener('click', () => {
+    if (!roomCode || !currentRoom?.players?.length) {
+      setText('status', 'Алдымен ойыншылардың қосылуын күтіңіз!');
+      return;
+    }
 
-  $('start').disabled = true;
+    if (currentRoom.status !== 'lobby') {
+      setText('status', 'Жарысты бастау мүмкін емес.');
+      return;
+    }
 
-  socket.emit('race:start', {
-    code: roomCode
+    startButton.disabled = true;
+
+    socket.emit('race:start', {
+      code: roomCode
+    });
   });
-});
+} else {
+  console.error('HTML ішінде id="start" батырмасы табылмады!');
+}
 
-// ------------------------------
-// ЖАРЫСТЫ ҚАЙТА БАСТАУ
-// ------------------------------
+// ҚАЙТА БАСТАУ
+const restartButton = $('restart');
 
-$('restart').addEventListener('click', () => {
-  if (!roomCode) return;
+if (restartButton) {
+  restartButton.addEventListener('click', () => {
+    if (!roomCode) return;
 
-  $('restart').disabled = true;
+    restartButton.disabled = true;
 
-  socket.emit('race:restart', {
-    code: roomCode
+    socket.emit('race:restart', {
+      code: roomCode
+    });
+
+    setTimeout(() => {
+      restartButton.disabled = false;
+    }, 1500);
   });
+}
 
-  setTimeout(() => {
-    $('restart').disabled = false;
-  }, 1500);
-});
-
-// ------------------------------
 // СЕРВЕРГЕ ҚОСЫЛУ
-// ------------------------------
-
 socket.on('connect', () => {
   console.log('VOICE RACE серверіне қосылды');
 });
 
-// ------------------------------
-// БӨЛМЕНІ АШУ
-// ------------------------------
+socket.on('disconnect', () => {
+  setText('status', 'Сервермен байланыс үзілді');
+});
 
+// БӨЛМЕНІ АШУ
 createRoom();
