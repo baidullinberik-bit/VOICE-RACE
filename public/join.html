@@ -1,79 +1,334 @@
-<!doctype html>
+
+<!DOCTYPE html>
 <html lang="kk">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>VOICE RACE — Қосылу</title>
-  <link rel="stylesheet" href="/style.css">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07101d">
+
+  <title>VOICE RACE — Ойыншы</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background:
+        radial-gradient(circle at top, #1a3048, #07101d 70%);
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+
+    .page {
+      width: 100%;
+      min-height: 100vh;
+      padding: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .panel {
+      width: min(500px, 100%);
+      padding: 25px;
+      border: 1px solid #40546c;
+      border-radius: 20px;
+      background: rgba(13, 27, 43, .96);
+      box-shadow: 0 15px 55px #0009;
+      text-align: center;
+    }
+
+    h1 {
+      margin: 0;
+      color: #f4c542;
+      font-size: 34px;
+      letter-spacing: 3px;
+    }
+
+    .subtitle {
+      color: #aabbd0;
+      font-size: 13px;
+      letter-spacing: 2px;
+      margin: 10px 0 25px;
+    }
+
+    h2 {
+      font-size: 22px;
+      margin: 12px 0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    input {
+      width: 100%;
+      padding: 16px;
+      margin: 12px 0;
+      border: 1px solid #526b85;
+      border-radius: 10px;
+      background: #172b40;
+      color: white;
+      font-size: 17px;
+      outline: none;
+    }
+
+    input:focus {
+      border-color: #f4c542;
+    }
+
+    button {
+      width: 100%;
+      padding: 16px;
+      margin-top: 12px;
+      border: none;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #ffe17a, #e9ad20);
+      color: #111927;
+      font-size: 16px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      opacity: .5;
+      cursor: not-allowed;
+    }
+
+    .cars {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin: 16px 0;
+    }
+
+    .car-option {
+      min-height: 95px;
+      margin: 0;
+      padding: 12px 6px;
+      border: 1px solid #40546c;
+      border-radius: 12px;
+      background: #172b40;
+      color: white;
+      font-size: 12px;
+    }
+
+    .car-option span {
+      display: block;
+      font-size: 30px;
+      margin-bottom: 8px;
+    }
+
+    .car-option.selected {
+      border: 2px solid #f4c542;
+      background: #31445a;
+      box-shadow: 0 0 18px #f4c54233;
+    }
+
+    #status {
+      min-height: 24px;
+      margin-top: 16px;
+      color: #f4c542;
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .player-name {
+      color: #f4c542;
+      font-size: 25px;
+      font-weight: bold;
+      margin: 15px 0;
+    }
+
+    .mic-icon {
+      font-size: 65px;
+      margin: 15px 0;
+    }
+
+    .speed-box {
+      margin: 22px 0;
+      padding: 22px;
+      border: 1px solid #526b85;
+      border-radius: 15px;
+      background: #0a1725;
+    }
+
+    .speed-number {
+      color: #f4c542;
+      font-size: 75px;
+      font-weight: 900;
+      line-height: 1;
+    }
+
+    .speed-label {
+      margin-top: 10px;
+      color: #b4c2d0;
+      letter-spacing: 3px;
+    }
+
+    .meter-bg {
+      width: 100%;
+      height: 17px;
+      margin-top: 18px;
+      border-radius: 20px;
+      overflow: hidden;
+      background: #26384b;
+    }
+
+    #meter {
+      width: 0%;
+      height: 100%;
+      border-radius: 20px;
+      background: linear-gradient(90deg, #28c76f, #f4c542, #ff4d4d);
+      transition: width .08s linear;
+    }
+
+    .instruction {
+      color: #c0cedd;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .finish-icon {
+      font-size: 70px;
+    }
+
+    #winner {
+      color: #f4c542;
+      font-size: 24px;
+      font-weight: 900;
+      margin-top: 20px;
+    }
+
+    @media (max-width: 380px) {
+      .panel {
+        padding: 17px;
+      }
+
+      h1 {
+        font-size: 27px;
+      }
+
+      .speed-number {
+        font-size: 60px;
+      }
+    }
+  </style>
 </head>
 
 <body>
-  <main class="phone-shell">
-    <div class="eyebrow">ONLINE RACING</div>
 
-    <h1>🏁 VOICE <span>RACE</span></h1>
+  <main class="page">
+    <section class="panel">
 
-    <section id="joinPanel" class="phone-card">
-      <h2>ЖАРЫСҚА ҚОСЫЛУ</h2>
+      <h1>🏁 VOICE RACE</h1>
 
-      <label>
-        Есіміңіз
-        <input id="name" maxlength="20" placeholder="Есіміңізді жазыңыз">
-      </label>
-
-      <label>
-        Бөлме коды
-        <input id="code" maxlength="6" placeholder="TV экранындағы код">
-      </label>
-
-      <label>
-        Көлік таңдаңыз
-        <select id="car">
-          <option value="gtr">Nissan GT-R</option>
-          <option value="supra">Toyota Supra</option>
-          <option value="ferrari">Ferrari</option>
-          <option value="lambo">Lamborghini</option>
-          <option value="bmw">BMW M4</option>
-          <option value="mazda">Mazda RX-7</option>
-        </select>
-      </label>
-
-      <button id="join" class="primary">ЖАРЫСҚА ҚОСЫЛУ</button>
-      <p id="message" class="muted"></p>
-    </section>
-
-    <section id="controlPanel" class="phone-card hidden">
-      <div class="room-label">СІЗДІҢ КӨЛІГІҢІЗ</div>
-
-      <div class="big-car car-preview" id="phoneCarPreview">
-        <span class="preview-car-shape"></span>
-        <small>3D CAR</small>
-      </div>
-
-      <div class="speed">
-        <strong id="speed">0</strong>
-        <span>KM/H</span>
-      </div>
-
-      <div class="meter">
-        <div id="meterFill"></div>
-      </div>
-
-      <p id="micState">Микрофонға рұқсат беріңіз</p>
-
-      <button id="mic" class="primary">МИКРОФОНДЫ ҚОСУ</button>
-
-      <p class="hint">
-        Көлікті жылдамдату үшін телефонға қатты дауыстап айқайлаңыз!
+      <p class="subtitle">
+        АЙҚАЙЛА · ЖЫЛДАМДАТ · ЖЕҢІСКЕ ЖЕТ
       </p>
-    </section>
 
-    <p class="muted small">
-      Микрофон тек жарыс кезінде дыбыс деңгейін анықтау үшін қолданылады.
-    </p>
+      <!-- ҚОСЫЛУ ЭКРАНЫ -->
+      <div id="joinScreen">
+
+        <h2>ЖАРЫСҚА ҚОСЫЛУ</h2>
+
+        <p class="instruction">
+          Өз атыңызды енгізіп, көлігіңізді таңдаңыз.
+        </p>
+
+        <input
+          id="playerName"
+          type="text"
+          maxlength="20"
+          placeholder="Ойыншының аты"
+          autocomplete="name"
+        >
+
+        <h3>КӨЛІГІҢІЗДІ ТАҢДАҢЫЗ</h3>
+
+        <div id="cars" class="cars"></div>
+
+        <button id="joinButton">
+          ЖАРЫСҚА ҚОСЫЛУ
+        </button>
+
+      </div>
+
+      <!-- КҮТУ ЭКРАНЫ -->
+      <div id="waitingScreen" class="hidden">
+
+        <div class="mic-icon">🎤</div>
+
+        <h2>СІЗ ЖАРЫСҚА ҚОСЫЛДЫҢЫЗ!</h2>
+
+        <div id="displayName" class="player-name"></div>
+
+        <p class="instruction">
+          Жарыс басталғанда микрофонды қосыңыз.
+          Қатты әрі анық дыбыс шығарып,
+          көлігіңізді мәреге жеткізіңіз!
+        </p>
+
+        <button id="micButton">
+          🎤 МИКРОФОНДЫ ҚОСУ
+        </button>
+
+      </div>
+
+      <!-- ЖАРЫС ЭКРАНЫ -->
+      <div id="raceScreen" class="hidden">
+
+        <h2>🏁 ЖАРЫС БАСТАЛДЫ!</h2>
+
+        <div class="speed-box">
+
+          <div id="speed" class="speed-number">0</div>
+
+          <div class="speed-label">
+            ЖЫЛДАМДЫҚ
+          </div>
+
+          <div class="meter-bg">
+            <div id="meter"></div>
+          </div>
+
+        </div>
+
+        <p class="instruction">
+          🎤 АЙҚАЙЛАҢЫЗ!
+          <br>
+          Дыбыс қатты шыққан сайын көлігіңіз жылдамдайды.
+        </p>
+
+      </div>
+
+      <!-- НӘТИЖЕ ЭКРАНЫ -->
+      <div id="finishedScreen" class="hidden">
+
+        <div class="finish-icon">🏆</div>
+
+        <h2>ЖАРЫС АЯҚТАЛДЫ!</h2>
+
+        <div id="winner"></div>
+
+        <p class="instruction">
+          Нәтижені теледидар экранынан көріңіз.
+        </p>
+
+      </div>
+
+      <div id="status">
+        Серверге қосылу күтілуде...
+      </div>
+
+    </section>
   </main>
 
   <script src="/socket.io/socket.io.js"></script>
   <script src="/join.js"></script>
+
 </body>
 </html>
