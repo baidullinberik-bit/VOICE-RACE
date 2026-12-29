@@ -15,8 +15,6 @@ const io = new Server(server, {
 });
 
 const PORT = process.env.PORT || 3000;
-const RACE_MS = 60_000;
-const COUNTDOWN_MS = 3000;
 
 app.use(express.static(path.join(__dirname, 'public')));
 
@@ -26,8 +24,16 @@ app.get('/health', (_req, res) => {
 
 const rooms = new Map();
 
-const makeId = () =>
-  crypto.randomBytes(3).toString('hex').toUpperCase();
+const RACE_MS = 60_000;
+const COUNTDOWN_MS = 3000;
+
+function makeId() {
+  return crypto.randomBytes(3).toString('hex').toUpperCase();
+}
+
+function getRoom(code) {
+  return rooms.get(String(code || '').toUpperCase());
+}
 
 function publicRoom(room) {
   return {
@@ -38,7 +44,7 @@ function publicRoom(room) {
       id: player.id,
       name: player.name,
       car: player.car,
-      progress: player.progress,
+      progress: Math.round(player.progress * 100) / 100,
       speed: player.speed
     }))
   };
@@ -48,19 +54,15 @@ function broadcast(room) {
   io.to(room.code).emit('room:update', publicRoom(room));
 }
 
-function getRoom(code) {
-  return rooms.get(String(code || '').toUpperCase());
-}
-
 function clearRoomTimers(room) {
-  if (room.timer) {
-    clearTimeout(room.timer);
-    room.timer = null;
-  }
-
   if (room.countdownTimer) {
     clearTimeout(room.countdownTimer);
     room.countdownTimer = null;
+  }
+
+  if (room.timer) {
+    clearTimeout(room.timer);
+    room.timer = null;
   }
 }
 
@@ -72,17 +74,11 @@ function finish(room, winner = null) {
   room.status = 'finished';
   room.endsAt = null;
 
-  const ranking = [...room.players.values()]
-    .sort((a, b) => b.progress - a.progress)
-    .map((player, index) => ({
-      place: index + 1,
-      name: player.name,
-      progress: Math.round(player.progress)
-    }));
+  const ranked = [...room.players.values()].sort(
+    (a, b) => b.progress - a.progress
+  );
 
-  const actualWinner = winner ||
-    [...room.players.values()].sort((a, b) => b.progress - a.progress)[0] ||
-    null;
+  const actualWinner = winner || ranked[0] || null;
 
   io.to(room.code).emit('race:finished', {
     winner: actualWinner
@@ -91,68 +87,80 @@ function finish(room, winner = null) {
           name: actualWinner.name
         }
       : null,
-    ranking
+
+    ranking: ranked.map((player, index) => ({
+      place: index + 1,
+      id: player.id,
+      name: player.name,
+      progress: Math.round(player.progress)
+    }))
   });
 
   broadcast(room);
 }
 
+function startRace(room) {
+  if (!room || room.status !== 'countdown') return;
+
+  room.status = 'racing';
+  room.endsAt = Date.now() + RACE_MS;
+
+  io.to(room.code).emit('race:started', {
+    endsAt: room.endsAt
+  });
+
+  broadcast(room);
+
+  room.timer = setTimeout(() => {
+    finish(room);
+  }, RACE_MS);
+}
+
 function startCountdown(room) {
   if (!room || room.status !== 'lobby') return;
-  if (room.players.size === 0) return;
+  if (!room.players.size) return;
 
   clearRoomTimers(room);
 
   room.status = 'countdown';
-  room.endsAt = null;
-
-  broadcast(room);
 
   io.to(room.code).emit('race:countdown', {
     seconds: 3
   });
 
+  broadcast(room);
+
   room.countdownTimer = setTimeout(() => {
-    if (room.status !== 'countdown') return;
-
-    room.status = 'racing';
-    room.endsAt = Date.now() + RACE_MS;
-
-    io.to(room.code).emit('race:started', {
-      endsAt: room.endsAt
-    });
-
-    broadcast(room);
-
-    room.timer = setTimeout(() => {
-      finish(room);
-    }, RACE_MS);
+    startRace(room);
   }, COUNTDOWN_MS);
 }
 
 function restartRace(room) {
   if (!room || room.status !== 'finished') return;
-  if (room.players.size === 0) return;
 
   clearRoomTimers(room);
-
-  for (const player of room.players.values()) {
-    player.progress = 0;
-    player.speed = 0;
-  }
 
   room.status = 'lobby';
   room.endsAt = null;
 
-  broadcast(room);
+  for (const player of room.players.values()) {
+    player.progress = 0;
+    player.speed = 0;
+    player.finishTime = null;
+  }
 
-  io.to(room.code).emit('race:reset');
+  const updatedRoom = publicRoom(room);
+
+  io.to(room.code).emit('race:reset', updatedRoom);
+
+  broadcast(room);
 }
 
-// Socket.IO
 io.on('connection', socket => {
 
-  // Жаңа бөлме ашу
+  console.log('Қосылды:', socket.id);
+
+  // ЖАҢА БӨЛМЕ АШУ
   socket.on('room:create', (_data, callback) => {
     const code = makeId();
 
@@ -169,6 +177,7 @@ io.on('connection', socket => {
 
     socket.join(code);
     socket.data.room = code;
+    socket.data.role = 'tv';
 
     if (typeof callback === 'function') {
       callback({
@@ -176,9 +185,11 @@ io.on('connection', socket => {
         room: publicRoom(room)
       });
     }
+
+    console.log('Бөлме ашылды:', code);
   });
 
-  // Ойыншыны бөлмеге қосу
+  // ОЙЫНШЫ ҚОСЫЛУ
   socket.on('room:join', (data = {}, callback) => {
     const room = getRoom(data.code);
 
@@ -202,21 +213,26 @@ io.on('connection', socket => {
       return;
     }
 
-    const name =
-      String(data.name || 'Ойыншы').trim().slice(0, 20) || 'Ойыншы';
+    const name = String(data.name || 'Ойыншы')
+      .trim()
+      .slice(0, 20) || 'Ойыншы';
+
+    const car = String(data.car || 'gtr').slice(0, 24);
 
     const player = {
       id: socket.id,
       name,
-      car: String(data.car || 'gtr').slice(0, 24),
+      car,
       progress: 0,
-      speed: 0
+      speed: 0,
+      finishTime: null
     };
 
     room.players.set(socket.id, player);
 
     socket.join(room.code);
     socket.data.room = room.code;
+    socket.data.role = 'player';
 
     broadcast(room);
 
@@ -227,67 +243,90 @@ io.on('connection', socket => {
         playerId: socket.id
       });
     }
+
+    console.log(`${name} ойынға қосылды: ${room.code}`);
   });
 
-  // Микрофон дыбысы арқылы қозғалыс
+  // МИКРОФОН ДЫБЫСЫ
   socket.on('player:voice', data => {
     const room = getRoom(socket.data.room);
 
     if (!room || room.status !== 'racing') return;
 
     const player = room.players.get(socket.id);
+
     if (!player) return;
 
-    const level = Math.max(
-      0,
-      Math.min(1, Number(data?.level) || 0)
-    );
+    const rawLevel = Number(data?.level);
+
+    if (!Number.isFinite(rawLevel)) return;
+
+    const level = Math.max(0, Math.min(1, rawLevel));
 
     player.speed = Math.round(level * 260);
-    player.progress = Math.min(
-      100,
-      player.progress + level * 0.42
-    );
 
-    if (player.progress >= 100) {
-      finish(room, player);
-    } else {
-      broadcast(room);
+    if (player.progress < 100) {
+      player.progress = Math.min(
+        100,
+        player.progress + level * 0.42
+      );
     }
+
+    if (player.progress >= 100 && player.finishTime === null) {
+      player.finishTime = Date.now();
+
+      if (!room.firstWinner) {
+        room.firstWinner = player.id;
+      }
+    }
+
+    broadcast(room);
   });
 
-  // Жарысты бастау
+  // ЖАРЫСТЫ БАСТАУ
   socket.on('race:start', data => {
     const room = getRoom(data?.code);
+
     if (!room) return;
+    if (socket.data.role !== 'tv') return;
+    if (socket.data.room !== room.code) return;
 
     startCountdown(room);
   });
 
-  // Жарысты қайта бастау
+  // ЖАРЫСТЫ ҚАЙТА БАСТАУ
   socket.on('race:restart', data => {
     const room = getRoom(data?.code);
+
     if (!room) return;
+    if (socket.data.role !== 'tv') return;
+    if (socket.data.room !== room.code) return;
 
     restartRace(room);
   });
 
-  // Ойыншы ажырағанда
+  // БАЙЛАНЫС ҮЗІЛУІ
   socket.on('disconnect', () => {
     const room = getRoom(socket.data.room);
+
     if (!room) return;
 
-    room.players.delete(socket.id);
+    if (socket.data.role === 'player') {
+      room.players.delete(socket.id);
+      broadcast(room);
 
-    broadcast(room);
+      console.log('Ойыншы шықты:', socket.id);
+    }
 
-    if (room.players.size === 0) {
+    if (!room.players.size && room.status === 'lobby') {
       clearRoomTimers(room);
       rooms.delete(room.code);
     }
+
+    console.log('Байланыс үзілді:', socket.id);
   });
 });
 
 server.listen(PORT, () => {
-  console.log(`VOICE RACE listening on ${PORT}`);
+  console.log(`VOICE RACE сервері іске қосылды: ${PORT}`);
 });
