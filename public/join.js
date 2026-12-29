@@ -17,6 +17,7 @@ let joined = false;
 let racing = false;
 let currentPlayerId = null;
 let currentSpeed = 0;
+let selectedCar = 'gtr';
 
 const CARS = [
   { id: 'gtr', name: 'NISSAN GT-R', emoji: '🏎️' },
@@ -48,7 +49,6 @@ function showScreen(id) {
 
 function renderCars() {
   const container = $('cars');
-
   if (!container) return;
 
   container.innerHTML = CARS.map(car => `
@@ -77,8 +77,6 @@ function renderCars() {
   container.querySelector('[data-car="gtr"]')
     ?.classList.add('selected');
 }
-
-let selectedCar = 'gtr';
 
 function joinRoom() {
   const name = $('playerName')?.value.trim();
@@ -113,14 +111,31 @@ function joinRoom() {
     joined = true;
     currentPlayerId = result.playerId;
 
-    $('displayName').textContent = name;
+    if ($('displayName')) {
+      $('displayName').textContent = name;
+    }
 
     showScreen('waitingScreen');
-    setStatus('Микрофонды қосуға дайындалыңыз!');
+
+    setStatus(
+      microphoneStream
+        ? 'МИКРОФОН ДАЙЫН. ЖАРЫСТЫ КҮТІҢІЗ!'
+        : 'Микрофонды қосуға дайындалыңыз!'
+    );
   });
 }
 
 async function startMicrophone() {
+  if (!joined) {
+    setStatus('Алдымен ойынға қосылыңыз!');
+    return;
+  }
+
+  if (microphoneStream && analyser) {
+    setStatus('МИКРОФОН ҚОСУЛЫ. ЖАРЫСТЫ КҮТІҢІЗ!');
+    return;
+  }
+
   try {
     if (!navigator.mediaDevices?.getUserMedia) {
       throw new Error('Браузер микрофонға рұқсат бермейді.');
@@ -154,12 +169,21 @@ async function startMicrophone() {
 
     microphoneSource.connect(analyser);
 
-    setStatus('МИКРОФОН ҚОСЫЛДЫ! ЖАРЫСТЫ КҮТІҢІЗ.');
+    setStatus('МИКРОФОН ҚОСЫЛДЫ! КЕЛЕСІ ЖАРЫСТЫ КҮТІҢІЗ.');
 
-    $('micButton').disabled = true;
+    const micButton = $('micButton');
+    if (micButton) micButton.disabled = true;
+
+    if (racing) {
+      startMeasuring();
+    }
 
   } catch (error) {
     console.error('Микрофон қатесі:', error);
+
+    microphoneStream = null;
+    analyser = null;
+    audioData = null;
 
     setStatus(
       'Микрофон қосылмады. Браузер баптауынан рұқсат беріңіз.'
@@ -168,7 +192,10 @@ async function startMicrophone() {
 }
 
 function measureMicrophone() {
-  if (!analyser || !audioData || !racing) return;
+  if (!analyser || !audioData || !racing) {
+    animationFrame = null;
+    return;
+  }
 
   analyser.getByteTimeDomainData(audioData);
 
@@ -199,20 +226,39 @@ function measureMicrophone() {
     meterElement.style.width = `${level * 100}%`;
   }
 
-  socket.emit('player:voice', {
-    level
-  });
+  if (socket.connected && joined) {
+    socket.emit('player:voice', { level });
+  }
 
   animationFrame = requestAnimationFrame(measureMicrophone);
 }
 
-function stopMicrophone() {
-  racing = false;
+function startMeasuring() {
+  if (!racing || !analyser || !audioData) return;
 
-  if (animationFrame) {
+  if (animationFrame !== null) {
     cancelAnimationFrame(animationFrame);
     animationFrame = null;
   }
+
+  measureMicrophone();
+}
+
+function pauseMeasuring() {
+  if (animationFrame !== null) {
+    cancelAnimationFrame(animationFrame);
+    animationFrame = null;
+  }
+
+  currentSpeed = 0;
+
+  if ($('speed')) $('speed').textContent = '0';
+  if ($('meter')) $('meter').style.width = '0%';
+}
+
+function stopMicrophone() {
+  racing = false;
+  pauseMeasuring();
 
   if (microphoneStream) {
     microphoneStream.getTracks().forEach(track => track.stop());
@@ -227,45 +273,64 @@ function stopMicrophone() {
   analyser = null;
   audioData = null;
   microphoneSource = null;
+
+  const micButton = $('micButton');
+  if (micButton) micButton.disabled = false;
 }
 
-function beginRace() {
+async function beginRace() {
   racing = true;
 
   showScreen('raceScreen');
 
   setStatus('АЙҚАЙЛАҢЫЗ! КӨЛІГІҢІЗДІ ЖЫЛДАМДАТЫҢЫЗ!');
 
-  if (analyser) {
-    if (audioContext?.state === 'suspended') {
-      audioContext.resume().catch(console.error);
+  if (audioContext?.state === 'suspended') {
+    try {
+      await audioContext.resume();
+    } catch (error) {
+      console.error('AudioContext қатесі:', error);
     }
+  }
 
-    measureMicrophone();
+  if (analyser && audioData) {
+    startMeasuring();
+  } else {
+    setStatus('МИКРОФОН ҚОСЫЛМАҒАН! МИКРОФОНДЫ ҚОСЫҢЫЗ.');
   }
 }
 
-function showFinished() {
+function showFinished(result) {
   racing = false;
+  pauseMeasuring();
 
-  if (animationFrame) {
-    cancelAnimationFrame(animationFrame);
-    animationFrame = null;
-  }
+  // Микрофонды өшірмейміз.
+  // Келесі жарыста автоматты түрде қайта іске қосылады.
 
   showScreen('finishedScreen');
   setStatus('ЖАРЫС АЯҚТАЛДЫ!');
+
+  const winner = $('winner');
+
+  if (winner) {
+    winner.textContent = result?.winner
+      ? `🏆 ЖЕҢІМПАЗ: ${result.winner.name}`
+      : 'ЖАРЫС АЯҚТАЛДЫ';
+  }
 }
 
 socket.on('connect', () => {
-  setStatus('Серверге қосылды');
-
-  if (joined) {
-    setStatus('Байланыс қайта орнады. Қайта қосылу қажет.');
-  }
+  setStatus(
+    joined
+      ? 'Байланыс қайта орнады. Қайта қосылу қажет.'
+      : 'Серверге қосылды'
+  );
 });
 
 socket.on('disconnect', () => {
+  racing = false;
+  pauseMeasuring();
+
   setStatus('Байланыс үзілді. Интернетті тексеріңіз.');
 });
 
@@ -278,32 +343,23 @@ socket.on('race:started', () => {
 });
 
 socket.on('race:finished', result => {
-  showFinished();
-
-  const winner = $('winner');
-
-  if (winner) {
-    winner.textContent = result?.winner
-      ? `🏆 ЖЕҢІМПАЗ: ${result.winner.name}`
-      : 'ЖАРЫС АЯҚТАЛДЫ';
-  }
+  showFinished(result);
 });
 
 socket.on('race:reset', () => {
   racing = false;
-  currentSpeed = 0;
-
-  if (animationFrame) {
-    cancelAnimationFrame(animationFrame);
-    animationFrame = null;
-  }
+  pauseMeasuring();
 
   showScreen('waitingScreen');
 
-  if ($('speed')) $('speed').textContent = '0';
-  if ($('meter')) $('meter').style.width = '0%';
+  setStatus(
+    analyser
+      ? 'МИКРОФОН ДАЙЫН! КЕЛЕСІ ЖАРЫСТЫ КҮТІҢІЗ.'
+      : 'КЕЛЕСІ ЖАРЫСТЫ КҮТІҢІЗ.'
+  );
 
-  setStatus('КЕЛЕСІ ЖАРЫСТЫ КҮТІҢІЗ');
+  // Маңызды: микрофон мен AudioContext сақталады.
+  // Келесі race:started келгенде автоматты түрде іске қосылады.
 });
 
 $('joinButton')?.addEventListener('click', joinRoom);
