@@ -28,11 +28,36 @@ const RACE_MS = 60_000;
 const COUNTDOWN_MS = 3000;
 
 function makeId() {
-  return crypto.randomBytes(3).toString('hex').toUpperCase();
+  let code;
+
+  do {
+    code = crypto.randomBytes(3).toString('hex').toUpperCase();
+  } while (rooms.has(code));
+
+  return code;
 }
 
 function getRoom(code) {
   return rooms.get(String(code || '').toUpperCase());
+}
+
+function getRanking(room) {
+  return [...room.players.values()].sort((a, b) => {
+    // Мәреге жеткен ойыншылар бірінші тұрады
+    const aFinished = a.finishTime !== null;
+    const bFinished = b.finishTime !== null;
+
+    if (aFinished && !bFinished) return -1;
+    if (!aFinished && bFinished) return 1;
+
+    // Екеуі де мәреге жетсе, жету уақыты салыстырылады
+    if (aFinished && bFinished) {
+      return a.finishTime - b.finishTime;
+    }
+
+    // Мәреге жетпегендер прогресс бойынша орналасады
+    return b.progress - a.progress;
+  });
 }
 
 function publicRoom(room) {
@@ -66,7 +91,7 @@ function clearRoomTimers(room) {
   }
 }
 
-function finish(room, winner = null) {
+function finish(room) {
   if (!room || room.status === 'finished') return;
 
   clearRoomTimers(room);
@@ -74,11 +99,16 @@ function finish(room, winner = null) {
   room.status = 'finished';
   room.endsAt = null;
 
-  const ranked = [...room.players.values()].sort(
-    (a, b) => b.progress - a.progress
-  );
+  const ranked = getRanking(room);
 
-  const actualWinner = winner || ranked[0] || null;
+  // Бірінші болып мәреге жеткен ойыншы
+  const actualWinner = room.firstWinner ||
+    (ranked[0]
+      ? {
+          id: ranked[0].id,
+          name: ranked[0].name
+        }
+      : null);
 
   io.to(room.code).emit('race:finished', {
     winner: actualWinner
@@ -123,6 +153,7 @@ function startCountdown(room) {
   clearRoomTimers(room);
 
   room.status = 'countdown';
+  room.firstWinner = null;
 
   io.to(room.code).emit('race:countdown', {
     seconds: 3
@@ -142,6 +173,7 @@ function restartRace(room) {
 
   room.status = 'lobby';
   room.endsAt = null;
+  room.firstWinner = null;
 
   for (const player of room.players.values()) {
     player.progress = 0;
@@ -170,7 +202,8 @@ io.on('connection', socket => {
       endsAt: null,
       players: new Map(),
       timer: null,
-      countdownTimer: null
+      countdownTimer: null,
+      firstWinner: null
     };
 
     rooms.set(code, room);
@@ -255,7 +288,7 @@ io.on('connection', socket => {
 
     const player = room.players.get(socket.id);
 
-    if (!player) return;
+    if (!player || player.finishTime !== null) return;
 
     const rawLevel = Number(data?.level);
 
@@ -265,18 +298,24 @@ io.on('connection', socket => {
 
     player.speed = Math.round(level * 260);
 
-    if (player.progress < 100) {
-      player.progress = Math.min(
-        100,
-        player.progress + level * 0.42
-      );
-    }
+    player.progress = Math.min(
+      100,
+      player.progress + level * 0.42
+    );
 
+    // МӘРЕГЕ ЖЕТУ
     if (player.progress >= 100 && player.finishTime === null) {
       player.finishTime = Date.now();
 
+      // Бірінші жеңімпазды сақтау
       if (!room.firstWinner) {
-        room.firstWinner = player.id;
+        room.firstWinner = {
+          id: player.id,
+          name: player.name,
+          finishTime: player.finishTime
+        };
+
+        console.log('Бірінші болып мәреге жетті:', player.name);
       }
     }
 
