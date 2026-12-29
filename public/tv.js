@@ -22,7 +22,10 @@ function escapeHtml(value) {
 
 function showScreen(screenId) {
   ['lobbyScreen', 'raceScreen', 'resultScreen'].forEach(id => {
-    $(id).classList.toggle('hidden', id !== screenId);
+    const element = $(id);
+    if (element) {
+      element.classList.toggle('hidden', id !== screenId);
+    }
   });
 }
 
@@ -35,7 +38,7 @@ function sendRoomTo3D(room) {
 }
 
 // ------------------------------
-// РЕЙТИНГТІ СҰРЫПТАУ
+// ОЙЫНШЫЛАРДЫ СҰРЫПТАУ
 // ------------------------------
 
 function sortPlayers(players) {
@@ -52,13 +55,6 @@ function sortPlayers(players) {
 
     if (speedB !== speedA) {
       return speedB - speedA;
-    }
-
-    const timeA = Number(a.finishTime || Infinity);
-    const timeB = Number(b.finishTime || Infinity);
-
-    if (timeA !== timeB) {
-      return timeA - timeB;
     }
 
     return String(a.name || '').localeCompare(
@@ -165,6 +161,7 @@ function startTimer(endsAt) {
 
     if (remaining <= 0) {
       clearInterval(timerInterval);
+      timerInterval = null;
     }
   }
 
@@ -193,6 +190,8 @@ function startCountdown(seconds = 3) {
       $('countdownNumber').textContent = remaining;
     } else {
       clearInterval(countdownInterval);
+      countdownInterval = null;
+
       $('countdownOverlay').classList.add('hidden');
       $('raceStatus').textContent = '🏁 ЖАРЫС БАСТАЛДЫ!';
     }
@@ -200,19 +199,29 @@ function startCountdown(seconds = 3) {
 }
 
 // ------------------------------
-// ЖАРЫС НӘТИЖЕСІ
+// ҚОРЫТЫНДЫ РЕЙТИНГ
 // ------------------------------
 
 function showResults(result) {
   clearInterval(timerInterval);
   clearInterval(countdownInterval);
 
+  timerInterval = null;
+  countdownInterval = null;
+
   $('countdownOverlay').classList.add('hidden');
 
-  // Орындарды қайта есептеу
-  const ranking = sortPlayers(result.ranking || result.players || []);
+  // Сервер жіберген дайын рейтингті сақтау
+  const ranking = [...(result.ranking || result.players || [])]
+    .sort((a, b) => Number(a.place || 999999) - Number(b.place || 999999));
 
-  const winner = ranking[0] || result.winner || null;
+  // Жеңімпазды сервердің жауабынан тікелей алу
+  const winner = result.winner || ranking[0] || null;
+
+  // Жеңімпаздың рейтингтегі нәтижесі
+  const winnerResult = winner
+    ? ranking.find(player => player.id === winner.id)
+    : null;
 
   showScreen('resultScreen');
 
@@ -220,31 +229,43 @@ function showResults(result) {
     ? `🏆 ${winner.name}`
     : 'ЖЕҢІМПАЗ АНЫҚТАЛМАДЫ';
 
-  $('winnerProgress').textContent = winner
-    ? `Нәтижесі: ${Math.round(getProgress(winner))}%`
-    : '';
+  $('winnerProgress').textContent = winnerResult
+    ? `Нәтижесі: ${Math.round(getProgress(winnerResult))}%`
+    : winner
+      ? 'Жеңімпаз анықталды!'
+      : '';
 
-  $('topThree').innerHTML = ranking.slice(0, 3).map((player, index) => `
-    <div class="ranking-row">
-      <span class="ranking-name">
-        <b class="rank-number">${index + 1}</b>
-        ${escapeHtml(player.name)}
-      </span>
+  // ҮЗДІК ҮШТІК
+  $('topThree').innerHTML = ranking.slice(0, 3).map((player, index) => {
+    const place = Number(player.place) || index + 1;
 
-      <b>${Math.round(getProgress(player))}%</b>
-    </div>
-  `).join('') || '<p>Нәтиже жоқ</p>';
+    return `
+      <div class="ranking-row">
+        <span class="ranking-name">
+          <b class="rank-number">${place}</b>
+          ${escapeHtml(player.name)}
+        </span>
 
-  $('fullRanking').innerHTML = ranking.map((player, index) => `
-    <div class="ranking-row">
-      <span class="ranking-name">
-        <b class="rank-number">${index + 1}</b>
-        ${escapeHtml(player.name)}
-      </span>
+        <b>${Math.round(getProgress(player))}%</b>
+      </div>
+    `;
+  }).join('') || '<p>Нәтиже жоқ</p>';
 
-      <b>${Math.round(getProgress(player))}%</b>
-    </div>
-  `).join('') || '<p>Нәтиже жоқ</p>';
+  // ТОЛЫҚ РЕЙТИНГ
+  $('fullRanking').innerHTML = ranking.map((player, index) => {
+    const place = Number(player.place) || index + 1;
+
+    return `
+      <div class="ranking-row">
+        <span class="ranking-name">
+          <b class="rank-number">${place}</b>
+          ${escapeHtml(player.name)}
+        </span>
+
+        <b>${Math.round(getProgress(player))}%</b>
+      </div>
+    `;
+  }).join('') || '<p>Нәтиже жоқ</p>';
 }
 
 // ------------------------------
@@ -311,6 +332,7 @@ socket.on('race:countdown', data => {
 
 socket.on('race:started', data => {
   clearInterval(countdownInterval);
+  countdownInterval = null;
 
   $('countdownOverlay').classList.add('hidden');
 
@@ -350,6 +372,9 @@ socket.on('race:finished', result => {
 function resetGame(room) {
   clearInterval(timerInterval);
   clearInterval(countdownInterval);
+
+  timerInterval = null;
+  countdownInterval = null;
 
   $('timer').textContent = '60';
   $('raceStatus').textContent = 'ЖАРЫСҚА ДАЙЫНДАЛЫҢЫЗ!';
