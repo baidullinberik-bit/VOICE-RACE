@@ -43,19 +43,6 @@ function getRoom(code) {
 
 function getRanking(room) {
   return [...room.players.values()].sort((a, b) => {
-    // Мәреге жеткен ойыншылар бірінші тұрады
-    const aFinished = a.finishTime !== null;
-    const bFinished = b.finishTime !== null;
-
-    if (aFinished && !bFinished) return -1;
-    if (!aFinished && bFinished) return 1;
-
-    // Екеуі де мәреге жетсе, жету уақыты салыстырылады
-    if (aFinished && bFinished) {
-      return a.finishTime - b.finishTime;
-    }
-
-    // Мәреге жетпегендер прогресс бойынша орналасады
     return b.progress - a.progress;
   });
 }
@@ -101,14 +88,12 @@ function finish(room) {
 
   const ranked = getRanking(room);
 
-  // Бірінші болып мәреге жеткен ойыншы
-  const actualWinner = room.firstWinner ||
-    (ranked[0]
-      ? {
-          id: ranked[0].id,
-          name: ranked[0].name
-        }
-      : null);
+  const actualWinner = ranked[0]
+    ? {
+        id: ranked[0].id,
+        name: ranked[0].name
+      }
+    : null;
 
   io.to(room.code).emit('race:finished', {
     winner: actualWinner
@@ -134,6 +119,14 @@ function startRace(room) {
 
   room.status = 'racing';
   room.endsAt = Date.now() + RACE_MS;
+
+  const startTime = Date.now();
+
+  // Барлық ойыншының есептеу уақытын жарыс басталған сәттен бастау
+  for (const player of room.players.values()) {
+    player.lastVoiceAt = startTime;
+    player.speed = 0;
+  }
 
   io.to(room.code).emit('race:started', {
     endsAt: room.endsAt
@@ -178,7 +171,7 @@ function restartRace(room) {
   for (const player of room.players.values()) {
     player.progress = 0;
     player.speed = 0;
-    player.finishTime = null;
+    player.lastVoiceAt = null;
   }
 
   const updatedRoom = publicRoom(room);
@@ -258,7 +251,7 @@ io.on('connection', socket => {
       car,
       progress: 0,
       speed: 0,
-      finishTime: null
+      lastVoiceAt: null
     };
 
     room.players.set(socket.id, player);
@@ -288,7 +281,7 @@ io.on('connection', socket => {
 
     const player = room.players.get(socket.id);
 
-    if (!player || player.finishTime !== null) return;
+    if (!player) return;
 
     const rawLevel = Number(data?.level);
 
@@ -296,28 +289,36 @@ io.on('connection', socket => {
 
     const level = Math.max(0, Math.min(1, rawLevel));
 
+    const now = Date.now();
+
+    if (player.lastVoiceAt === null) {
+      player.lastVoiceAt = now;
+    }
+
+    // Әр дыбыс хабарламасының арасындағы уақытты есептеу
+    // Бір хабарламада ең көбі 250 мс есептеледі
+    const elapsed = Math.max(
+      0,
+      Math.min(250, now - player.lastVoiceAt)
+    );
+
+    player.lastVoiceAt = now;
+
+    // Дыбыс деңгейіне қарай жылдамдық
     player.speed = Math.round(level * 260);
+
+    // Прогресс енді хабарлама санына емес, нақты уақытқа байланысты
+    // 60 секунд бойы үздіксіз ең жоғары дыбыс болса, 100%-ға жетеді
+    const progressGain =
+      level * (100 / RACE_MS) * elapsed;
 
     player.progress = Math.min(
       100,
-      player.progress + level * 0.42
+      player.progress + progressGain
     );
 
-    // МӘРЕГЕ ЖЕТУ
-    if (player.progress >= 100 && player.finishTime === null) {
-      player.finishTime = Date.now();
-
-      // Бірінші жеңімпазды сақтау
-      if (!room.firstWinner) {
-        room.firstWinner = {
-          id: player.id,
-          name: player.name,
-          finishTime: player.finishTime
-        };
-
-        console.log('Бірінші болып мәреге жетті:', player.name);
-      }
-    }
+    // 100%-ға жеткен ойыншы жарысты ерте аяқтамайды.
+    // Барлық ойыншы үшін жарыс 60 секундқа созылады.
 
     broadcast(room);
   });
